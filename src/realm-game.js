@@ -1,10 +1,10 @@
-// ================================================================ Band Adventures: the High Fantasy movie made playable, one chapter per course unit
-// The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
-// schedule, the player now plays it: the same props on each island take clicks, drags and taps.
+// ================================================================ Music Theory Adventures: Band Adventures' realm, one chapter per Theory course level
+// The world, camera path, wisp, lettering and sound are Band Adventures'. Its islands hold six games; a Theory climb plays
+// three of them (PLAYED): Write Notes, Read Notes and Terms & Symbols, the Theory course's write, read and terms questions.
 {
-  const VERSION = 37; // shown top left; add one for every release to the public site
+  const VERSION = 1; // shown top left; add one for every release to the public site (release.py does)
   window.GAME_VERSION = VERSION;
-  const TITLE = 'Band Adventures';
+  const TITLE = 'Music Theory Adventures';
   const OPEN_LINE = `Chapter ${CH.n}: ${CH.title}`;
   const GAMES = [
     { key: 'read-rhythms', name: 'Read Rhythms', line: 'Tap and count rhythms in time', rounds: 3 },
@@ -19,9 +19,12 @@
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
     'Breath mark', 'Fermata', 'Pick-up note', 'Forte', 'Mezzo forte', 'Piano', 'Eighth note', 'Beam', 'Allegro', 'Moderato', 'Andante', 'Crescendo', 'Diminuendo',
     'Measure number', 'Tie', 'Dotted half note', 'Dotted quarter note', 'Accent', 'First ending', 'Second ending', 'D.C. al Fine', 'Slur', 'Eighth rest'];
+  // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP].
+  // Every game keeps its index (its props, R1-R6, and its saved best), so the others stay built but are never placed.
+  const PLAYED = [2, 3, 4].filter((g) => g < GAMES.length), NP = PLAYED.length;
   // Story time for the camera: each of the NS islands has a stretch (the camera drifts across it while it is played),
   // with a flight between stretches; after the last island comes the chapter's finish (finale.js).
-  const NG = GAMES.length, PLAN = await stagePlan(NG), NS = PLAN.count;
+  const PLAN = await stagePlan(NP), NS = PLAN.count;
   const T = { arrive: [], leave: [], flight: 1.2, gap: 0.07 };
   for (let i = 0; i < NS; i++) { T.arrive.push(3 + 4 * i); T.leave.push(6 + 4 * i); }
   // the ending: the world goes dark (dark0 to dark1) as the chapter's finish begins; the summary follows near T.end
@@ -315,7 +318,7 @@
       const LAND = SC ? SC.make({ THREE, K, scene, add, group, std, facet, lum, anims, turfGeo, rockGeo, CYL6, M, RAD, SUM, SIG, getG: () => G, spireA: SPIRE_A, A0, DA, STEP, NS, CH, summitView, towards, islandAt, textL: (...a) => text(...a) }) : null;
       const ISLET = LAND ? LAND.islet : islet, PINE = LAND ? LAND.tree : pine;
       const PY = 2.55, PW = 4.7, PH = 1.9, DAIS = 0.55;
-      const gameOf = (i) => i % NG;
+      const gameOf = (i) => PLAYED[i % NP];
       const isl = Array.from({ length: NS }, (_, i) => {
         const a = A0 + i * DA, g = group(scene, RAD * Math.sin(a), i * STEP, RAD * Math.cos(a)); g.rotation.y = a;
         ISLET(g, 4.7, 7 + (i % 2), i + 1);
@@ -327,10 +330,10 @@
         shroom(g, (i % 2 ? 1 : -1) * 3.55, 0, 1.75, 0.5); shroom(g, (i % 2 ? 1 : -1) * 3.85, 0, 1.45, 0.34); shroom(g, (i % 2 ? -1 : 1) * 3.2, 0, 2.1, 0.3); }
         return { i, g, a, game: gameOf(i) };
       });
-      // five sets of game props; each sits on the island where its game is played next, and moves up the stair as the player climbs
+      // a set of props for each game; each played game's sits on the island where it is played next, and moves up the stair as the player climbs
       const props = GAMES.map(() => new THREE.Group()), restLocal = [];
       const placeProps = (game, stop) => { isl[stop].g.add(props[game]); props[game].updateMatrixWorld(true); };
-      props.forEach((_, k) => placeProps(k, k));
+      PLAYED.forEach((g, k) => placeProps(g, k));
       // game state that the scene reads (filled in by the game further down)
       const G = { t: 0, tau: 0.3, mode: 'title', endTau: -1, doneAt: new Array(NS).fill(-1), island: 0 };
       const sparks = [];
@@ -794,7 +797,7 @@
 
       // ================================================================ the game
       const R = S.R, BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
-      const GAME = createGame({ G, T, NS, PLAN, GAMES, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, WS, bump, LET });
+      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, WS, bump, LET });
       window.GAME = GAME;
       const _s = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
       return {

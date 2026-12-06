@@ -2,13 +2,14 @@
 // Only a page that names a backend uses it: the test page sets window.BACKEND (src/dev-students.html) with its address and the
 // chosen test student. With no backend, no student, or a course without this chapter's level, the game makes its own questions
 // and nothing is sent. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
-//   LINK.session()        the course structure, this chapter's level and the saved playthrough, or null (once per page)
+//   LINK.session()        the course structure, this chapter's level and the saved playthrough, or null (once per page);
+//                         the course's name and number of levels are also told to the page as a 'course' event
 //   LINK.questions(counts) a new question set for this chapter's level
 //   LINK.save(state, progress, answer)   one answer with the climb's checkpoint and the level's snapshot, saved in order
 //   LINK.reset()          delete the saved playthrough (learning history stays)
 // Each step is told to the page as a 'backend' event: { text, bad }.
 const LINK = (() => {
-  const FRONTEND = 'band-adventures', STATE_VERSION = 1, FORMAT = 'band-adventures-climb';
+  const FRONTEND = 'music-theory-adventures', STATE_VERSION = 1, FORMAT = 'music-theory-adventures-climb';
   const B = () => window.BACKEND;
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   async function call(path, body) {
@@ -31,6 +32,7 @@ const LINK = (() => {
       try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); } catch (err) { console.error('Backend lookup:', err); tell(`Could not reach the backend (${err.message}), so this climb uses the game's own questions and saves nothing.`, true); return null; }
       const cs = data.course_structure, lv = cs && Array.isArray(cs.levels) ? cs.levels : [];
       numLevels = lv.length;
+      if (cs) dispatchEvent(new CustomEvent('course', { detail: { name: cs.course_name, levels: numLevels } }));   // the map and chapter list follow the course
       const level = lv.find((l) => l && l.level === CH.n);
       if (!level || !Array.isArray(level.question_types)) { tell(`${cs ? cs.course_name : 'The course'} has no level ${CH.n}, so this climb uses the game's own questions and saves nothing.`, true); return null; }
       const p = data.playthrough;

@@ -1,6 +1,9 @@
-// ================================================================ the chapters: one climb per course unit
-// Each chapter names its unit, its scenery and its music. The game reads everything else (notes, terms, rhythms) from here,
-// so a new chapter is a new entry plus its scenery. Chosen with ?ch=<n>; Chapter 1 when absent.
+// ================================================================ the chapters: one climb per course level
+// Chapter n is level n of the course, climbed up one of the realm's twelve landmarks (scenery and music), in order. A course has
+// as many chapters as it has levels: Theory 1 has five, and with a test student the backend's course structure decides
+// (shownChapters, realm-tail.js). Chosen with ?ch=<n>; Chapter 1 when absent.
+// With no backend the game makes its own questions: chapter n takes the notes and terms of Band Essentials unit n (`unit`),
+// until the Theory course's own content can be read here.
 const UNITS = /*UNITS_DATA*/[];
 const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]], fing: { midi: bitmask } }
 
@@ -149,8 +152,9 @@ const CHAPTERS = [
     },
   },
 ];
-const RELEASED = 12;   // chapters up to this one are on the public site (a chapter in progress sits above it until it ships)
-CHAPTERS.splice(CHAPTERS.findIndex((c) => c.n > RELEASED) >>> 0);
+// the chapters a course of `levels` levels has (at least one, and at most the twelve landmarks)
+const THEORY_LEVELS = 5;   // Theory 1, before (or without) a backend
+const shownChapters = (levels = THEORY_LEVELS) => CHAPTERS.slice(0, Math.max(1, Math.min(CHAPTERS.length, levels || THEORY_LEVELS)));
 const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 
 // every instrument, set up for this chapter: the unit's new notes, and the earlier units' notes for review
