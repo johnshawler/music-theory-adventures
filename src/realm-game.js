@@ -2,7 +2,7 @@
 // The world, camera path, wisp, lettering and sound are Band Adventures'. Its islands hold six games; a Theory climb plays
 // three of them (PLAYED): Write Notes, Read Notes and Terms & Symbols, the Theory course's write, read and terms questions.
 {
-  const VERSION = 1; // shown top left; add one for every release to the public site (release.py does)
+  const VERSION = 2; // shown top left; add one for every release to the public site (release.py does)
   window.GAME_VERSION = VERSION;
   const TITLE = 'Music Theory Adventures';
   const OPEN_LINE = `Chapter ${CH.n}: ${CH.title}`;
