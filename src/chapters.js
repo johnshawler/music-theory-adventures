@@ -25,13 +25,13 @@ const UNIT_TERMS = [
 
 const CHAPTERS = [
   {
-    n: 1, unit: 1, title: 'The Climb to the Castle', scene: 'castle',
+    n: 1, unit: 1, title: 'Metronome Meadow', scene: 'metronome', show: 'castle',
     rhythm: { rests: false },
     // concert B-flat: the movie's pad
     music: { bpm: 60, chords: [['Bb3', 'F4', 'Bb4', 'D5'], ['Eb3', 'G3', 'Bb3', 'F4'], ['G3', 'Bb3', 'D4', 'F4'], ['F3', 'A3', 'C4', 'Eb4']] },
   },
   {
-    n: 2, unit: 2, title: 'The Great Tree', scene: 'tree',
+    n: 2, unit: 2, title: 'Tuba Volcano', scene: 'volcano', show: 'tree',
     rhythm: { rests: true },                                    // course level 2: whole, half and quarter rests join in
     // concert B-flat, a morning in the woods: a pad under a slow wooden-flute tune, with birdsong
     music: {
@@ -42,7 +42,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 3, unit: 3, title: "The Lighthouse at Cloud's End", scene: 'light',
+    n: 3, unit: 3, title: 'Drum Lagoon', scene: 'drums', show: 'light',
     rhythm: { rests: true, eighths: true, need: ['pair'] },     // course level 3: the first eighth notes, in beamed pairs
     // G minor (B-flat's relative), dusk by the sea: a pad under a squeezebox tune, with waves, gulls and a far bell buoy
     music: {
@@ -53,7 +53,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 4, unit: 4, title: 'The Crystal Spire', scene: 'ice',
+    n: 4, unit: 4, title: 'Organ Glacier', scene: 'organ', show: 'ice',
     rhythm: { rests: true, eighths: true, pairW: 7, need: ['pair'] },   // course level 4: more eighths
     // E-flat major (B-flat's subdominant), a still night on the ice: a pad under a celesta tune, wind and starry sparkles
     music: {
@@ -64,7 +64,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 5, unit: 5, title: 'The Falls of Echo', scene: 'falls',
+    n: 5, unit: 5, title: 'Piano Key Tower', scene: 'piano', show: 'falls',
     rhythm: { rests: true, eighths: true, meter: 2, need: ['pair'] },  // course level 5: 2/4 with quarters and eighths
     // F major (B-flat's dominant), a bright afternoon by the water: a pad under a harp tune, the falls' roar
     music: {

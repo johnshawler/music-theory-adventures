@@ -1,6 +1,6 @@
 // ================================================================ the game: rules, sound, input and the painted HUD
 function createGame(E) {
-  const { G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, WS, bump } = E;
+  const { G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump } = E;
   const LET = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 }, SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const parseNote = (n) => { const m = /^([A-G])(#|b)?(-?\d)$/.exec(n), acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0, oct = +m[3];
     return { name: n, letter: m[1], acc, oct, step: LET[m[1]] + 7 * oct, midi: 12 * (oct + 1) + SEMI[m[1]] + acc }; };
@@ -57,6 +57,17 @@ function createGame(E) {
     chime: (n, gain = 0.14, t = now()) => { if (!kit) return; const f = kit.hz(n); kit.tone(t, { f, dur: 0.9, gain, a: 0.002, verb: 0.45 }); kit.tone(t, { f: f * 2.01, dur: 0.5, gain: gain * 0.4, a: 0.002, verb: 0.45 }); kit.tone(t, { f: f * 3.02, dur: 0.25, gain: gain * 0.2, a: 0.001 }); },
     horn: (n, t = now()) => { if (!kit) return; kit.tone(t, { f: n, type: 'sawtooth', dur: 0.85, gain: 0.11, a: 0.05, hold: 0.45, filter: 'lowpass', f2: 1300, verb: 0.4 }); kit.tone(t, { f: n, type: 'sine', dur: 0.85, gain: 0.1, a: 0.05, hold: 0.45, verb: 0.4 }); },
     gliss: (notes, step = 0.07, gain = 0.09, t = now()) => notes.forEach((n, i) => snd.pluck(n, 0.5, gain * (0.7 + 0.3 * i / notes.length), t + i * step)),
+    // the dragon's landings as it hops up the stones (k of n), each chapter in its own sound, and the beats of its wings
+    hop: (k, n, t = now()) => {
+      if (!kit) return; const last = k === n - 1, q = Math.min(3, k);
+      if (CH.scene === 'metronome') snd.play('tock', { gain: last ? 0.42 : 0.34, f: 900 + 120 * q }, t);
+      else if (CH.scene === 'volcano') { snd.play('thud', { gain: last ? 0.5 : 0.4, f: 105 + 15 * q }, t); kit.noise(t, { dur: 0.3, color: 'brown', filter: 'lowpass', f: 320, gain: 0.07, a: 0.005 }); }
+      else if (CH.scene === 'drums') { snd.play('thud', { gain: last ? 0.48 : 0.4, f: 150 + 32 * q }, t); snd.play('slap', { gain: 0.07 }, t); }
+      else if (CH.scene === 'organ') snd.chime(['Bb5', 'D6', 'F6', 'Bb6'][q], last ? 0.09 : 0.07, t);
+      else if (CH.scene === 'piano') snd.pluck(['Bb4', 'D5', 'F5', 'Bb5'][q], last ? 0.7 : 0.4, last ? 0.14 : 0.11, t);
+      else snd.play('tock', { gain: 0.3, f: 800 + 100 * q }, t);
+    },
+    flap: (t = now()) => kit && kit.noise(t, { dur: 0.08, color: 'pink', filter: 'bandpass', f: 850, q: 0.8, gain: 0.03, a: 0.02 }),
     gust: (dur, gain, t = now()) => kit && kit.noise(t, { dur, color: 'pink', filter: 'bandpass', f: [[0, 300], [dur * 0.5, 900], [dur, 350]], q: 1.4, gain, a: dur * 0.45, verb: 0.3 }),
     // a soft wooden flute for the chapter tunes, and a songbird's call (two or three quick chirps)
     flute: (n, dur, t = now()) => { if (!kit) return; const f = kit.hz(n); kit.tone(t, { f, type: 'sine', dur: dur + 0.25, gain: 0.05, a: 0.06, hold: Math.max(0.05, dur - 0.1), bus: 'music', verb: 0.45 }); kit.tone(t, { f: f * 2, type: 'sine', dur: dur * 0.8, gain: 0.008, a: 0.08, bus: 'music', verb: 0.4 }); kit.noise(t, { dur: 0.05, filter: 'bandpass', f: f * 2, q: 3, gain: 0.006, bus: 'music' }); },
@@ -73,7 +84,7 @@ function createGame(E) {
     wave: (t = now()) => { if (!kit) return; const d = 3.2 + Math.random() * 1.5; kit.noise(t, { dur: d, color: 'pink', filter: 'lowpass', f: [[0, 250], [d * 0.45, 900], [d, 220]], q: 0.6, gain: 0.05, a: d * 0.45, pan: 0.6 - Math.random() * 1.2, verb: 0.3 }); },
     gull: (t = now()) => { if (!kit) return; const f0 = 1500 + Math.random() * 500, n = 1 + Math.floor(Math.random() * 3), pan = 0.8 - Math.random() * 1.6; for (let k = 0; k < n; k++) kit.tone(t + k * 0.32, { f: [[0, f0], [0.06, f0 * 1.12], [0.26, f0 * 0.72]], type: 'triangle', dur: 0.3, gain: 0.014, a: 0.01, filter: 'bandpass', f2: 1700, q: 1.4, pan, verb: 0.5 }); },
     right: () => { const u = st.sub; sig('onRight', st.stop, { note: u && u.n ? concert(u.n) : null, written: u && u.n ? u.n.name : null, term: u && u.kind === 'terms' ? TERMS[u.ti] : null, kind: u && u.kind }); snd.play('ding', { gain: 0.32, f: 'Bb5' }); snd.play('ding', { gain: 0.22, f: 'F6' }, now() + 0.08); },
-    wrong: () => { snd.play('thud', { gain: 0.4, f: 120 }); kit && kit.tone(now(), { f: 'D3', type: 'triangle', dur: 0.4, gain: 0.08, filter: 'lowpass', f2: 900 }); },
+    wrong: () => { sig('onWrong', st.stop); snd.play('thud', { gain: 0.4, f: 120 }); kit && kit.tone(now(), { f: 'D3', type: 'triangle', dur: 0.4, gain: 0.08, filter: 'lowpass', f2: 900 }); },
   };
   if (R1.sig) Object.assign(R1.sig, { snd, now, toAmb: (t) => toAmb(t) });   // the scenery may make sounds of its own
   const MUS = CH.music, BAR = 240 / MUS.bpm;
@@ -323,7 +334,8 @@ function createGame(E) {
       const runs = [['F4', 'G4', 'Bb4', 'C5', 'D5', 'F5', 'G5'], ['G4', 'Bb4', 'C5', 'D5', 'F5', 'G5', 'Bb5'], ['Bb4', 'C5', 'D5', 'F5', 'G5', 'Bb5', 'C6'], ['C5', 'D5', 'F5', 'G5', 'Bb5', 'C6', 'D6']];
       snd.gust(1.1, 0.12); snd.gliss(runs[j % 4], 0.085, 0.07, now() + 0.5);
       flyPath([[0, G.tau], [0.6, T.leave[j]], [2.8, T.arrive[j + 1]], [3.4, hold(j + 1)]], () => startStop(j + 1));
-      at(0.5, () => wispTo(restOf(j + 1), 2.6, 2.2));
+      // the guide goes up to the next island: the wisp flies, the dragon hops up the stones (a sound on each landing, wing beats on the glide)
+      at(0.5, () => { const lands = hopTo(j + 1, 2.6), t0 = now(); lands.forEach((d, k) => snd.hop(k, lands.length, t0 + d)); if (lands.length > 1) for (let f = 0; f < 4; f++) snd.flap(t0 + lands[lands.length - 2] + 0.12 + f * 0.267); });
     } else if (R1.sig && R1.sig.summit) summit(); else finale();
   }
   // the chapter's own summit moment, before the chapter's finish (Enter, Space or a click skips it)
@@ -976,10 +988,23 @@ function createGame(E) {
   function drawHud(ctx, t, W, H, { TITLE, OPEN_LINE, VERSION }) {
     st.btns = [];
     // the release number, small in the top-left corner on every screen
-    ctx.font = `700 ${H * 0.025}px "Alegreya"`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = H * 0.005; ctx.strokeStyle = 'rgba(30,16,60,0.7)'; ctx.strokeText('v' + VERSION, H * 0.024, H * 0.019);
+    ctx.font = `700 ${H * 0.025}px ${FONT_TEXT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    // the HUD's colours: purple banners with gold lettering, or in the clay chapters slabs of navy clay with cream letters
+    const HUD = CLAYED ? { btn: '#253677', hov: '#4467b8', act: '#de3a26', edge: '#f4ad08', lab: '#fff3dc', panel: 'rgba(20,32,80,0.38)', ver: 'rgba(20,32,80,0.7)' }
+      : { btn: '#3a2070', hov: '#5a32a0', act: '#c9502a', edge: '#e8c060', lab: '#ffe2a0', panel: 'rgba(26,14,52,0.45)', ver: 'rgba(30,16,60,0.7)' };
+    ctx.lineWidth = H * 0.005; ctx.strokeStyle = HUD.ver; ctx.strokeText('v' + VERSION, H * 0.024, H * 0.019);
     ctx.fillStyle = 'rgba(255,233,188,0.85)'; ctx.fillText('v' + VERSION, H * 0.024, H * 0.019);
-    const scroll = (x, y, w, h, fill, edge) => {
+    // a clay slab: a rounded pill pressed onto the card, its shadow below it, a darker lip along its bottom edge and the key
+    // light catching its top (it covers the same ground as the banner, which has notched ends reaching h * 0.3 past x and w)
+    const slab = (x, y, w, h, fill) => {
+      const x0 = x - h * 0.3, w0 = w + h * 0.6, pill = (dy, hh) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y + dy, w0, hh, hh * 0.46); else ctx.rect(x0, y + dy, w0, hh); };
+      ctx.fillStyle = 'rgba(30,24,40,0.2)'; pill(h * 0.1, h); ctx.fill();
+      ctx.fillStyle = fill; pill(0, h); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fill();
+      ctx.fillStyle = fill; pill(0, h * 0.9); ctx.fill();
+      const g = ctx.createLinearGradient(0, y, 0, y + h * 0.9); g.addColorStop(0, 'rgba(255,255,255,0.24)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.06)');
+      ctx.fillStyle = g; ctx.fill();
+    };
+    const scroll = CLAYED ? slab : (x, y, w, h, fill, edge) => {
       const n = h * 0.3, path = (i) => { ctx.beginPath(); ctx.moveTo(x - n + i, y + i); ctx.lineTo(x + w + n - i, y + i); ctx.lineTo(x + w - i * 0.4, y + h / 2); ctx.lineTo(x + w + n - i, y + h - i); ctx.lineTo(x - n + i, y + h - i); ctx.lineTo(x + i * 0.4, y + h / 2); ctx.closePath(); };
       path(0); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = Math.max(2, H * 0.0028); ctx.stroke();
       const i = Math.max(4, H * 0.006); ctx.beginPath(); ctx.moveTo(x + i, y + i); ctx.lineTo(x + w - i, y + i); ctx.moveTo(x + i, y + h - i); ctx.lineTo(x + w - i, y + h - i); ctx.lineWidth = Math.max(1, H * 0.0012); ctx.stroke();
@@ -990,7 +1015,7 @@ function createGame(E) {
       if (line) lines.push(line); return lines;
     };
     const ribbon = (text, cy, px, maxW, kind) => {
-      ctx.font = `700 ${px}px "Alegreya"`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const lines = wrap(text, maxW), lh = px * 1.22, w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + px * 1.5, h = px * 1.5 + lh * (lines.length - 1);
       scroll(W / 2 - w / 2, cy - h / 2, w, h, kind === 'good' ? '#e3f1d2' : kind === 'bad' ? '#f6d9cf' : C.parch, kind === 'good' ? '#3a7a3a' : kind === 'bad' ? '#9a3a2a' : '#8a6a2a');
       ctx.fillStyle = C.ink; lines.forEach((l, i) => ctx.fillText(l, W / 2, cy - h / 2 + px * 0.79 + lh * i));
@@ -998,14 +1023,14 @@ function createGame(E) {
     };
     // buttons: small purple banners with gold lettering, laid out in a row centred on cx
     const row = (list, cy, cx = W / 2, scale = 1) => {
-      const px = H * 0.034 * scale; ctx.font = `700 ${px}px "Texturina"`;
+      const px = H * 0.034 * scale; ctx.font = `700 ${px}px ${FONT_TITLE}`;
       const ws = list.map((b) => ctx.measureText(b.label).width + px * 1.4), gap = px * 1.1, total = ws.reduce((a, b) => a + b, 0) + gap * (list.length - 1);
       let x = cx - total / 2;
       list.forEach((b, i) => {
         const w = ws[i], h = px * 1.55, y = cy - h / 2, idx = st.btns.length, hov = st.hover === idx && !b.off;
         ctx.globalAlpha = b.off ? 0.45 : 1;
-        scroll(x, y, w, h, b.active ? '#c9502a' : hov ? '#5a32a0' : '#3a2070', '#e8c060');
-        ctx.fillStyle = '#ffe2a0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.label, x + w / 2, y + h * 0.53);
+        scroll(x, y, w, h, b.active ? HUD.act : hov ? HUD.hov : HUD.btn, HUD.edge);
+        ctx.fillStyle = HUD.lab; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.label, x + w / 2, y + h * 0.53);
         ctx.globalAlpha = 1;
         st.btns.push({ x: x - h * 0.3, y, w: w + h * 0.6, h, fn: b.fn, off: b.off });
         x += w + gap;
@@ -1015,36 +1040,39 @@ function createGame(E) {
       if (alpha <= 0) return;
       ctx.globalAlpha = alpha;
       const px = H * 0.042, y = H * 0.925;
-      ctx.font = `700 ${px}px "Alegreya"`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(text).width + px * 1.5;
       scroll(W / 2 - w / 2, y - px * 0.92, w, px * 1.84, C.parch, '#8a6a2a'); ctx.fillStyle = C.ink; ctx.fillText(text, W / 2, y + px * 0.04);
-      if (big) { const bp = H * 0.082, top = y - px * 0.92 - bp * 1.72; ctx.font = `700 ${bp}px "Texturina"`; const bw = ctx.measureText(big).width + bp * 1.1; scroll(W / 2 - bw / 2, top, bw, bp * 1.5, '#3a2070', '#e8c060'); ctx.fillStyle = '#ffe2a0'; ctx.fillText(big, W / 2, top + bp * 0.79); }
+      if (big) { const bp = H * 0.082, top = y - px * 0.92 - bp * 1.72; ctx.font = `700 ${bp}px ${FONT_TITLE}`; const bw = ctx.measureText(big).width + bp * 1.1; scroll(W / 2 - bw / 2, top, bw, bp * 1.5, HUD.btn, HUD.edge); ctx.fillStyle = HUD.lab; ctx.fillText(big, W / 2, top + bp * 0.79); }
       ctx.globalAlpha = 1;
     };
 
     if (G.mode === 'title') {
       strip(OPEN_LINE, TITLE, 1);
-      ctx.font = `700 ${H * 0.026}px "Alegreya"`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9bc';
-      ctx.fillText(BK.on ? `Level ${CH.n} · ${st.inst.name} · questions from the course` : `Level ${CH.n} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`, W / 2, H * 0.62);
+      ctx.font = `700 ${H * 0.026}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9bc';
+      const sub = BK.on ? `Level ${CH.n} · ${st.inst.name} · questions from the course` : `Level ${CH.n} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`;
+      // (on the clay chapters' pale card skies: navy letters edged in cream)
+      if (CLAYED) { ctx.fillStyle = HUD.btn; ctx.strokeStyle = 'rgba(255,248,236,0.85)'; ctx.lineWidth = H * 0.008; ctx.lineJoin = 'round'; ctx.strokeText(sub, W / 2, H * 0.62); }
+      ctx.fillText(sub, W / 2, H * 0.62);
       row([{ label: 'Begin', fn: begin }], H * 0.53, W / 2, 1.5);
       const best = (saved.bestPct || {})[bestKey()];
-      if (best && best.some((b) => b != null)) { ctx.font = `700 ${H * 0.022}px "Alegreya"`; ctx.fillStyle = '#d8cfdf'; ctx.fillText('Best: ' + PLAYED.map((i) => `${GAMES[i].name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · '), W / 2, H * 0.665); }
+      if (best && best.some((b) => b != null)) { ctx.font = `700 ${H * 0.022}px ${FONT_TEXT}`; ctx.fillStyle = CLAYED ? HUD.btn : '#d8cfdf'; ctx.fillText('Best: ' + PLAYED.map((i) => `${GAMES[i].name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · '), W / 2, H * 0.665); }
       return;
     }
     if (G.mode === 'summit') {
       const S = R1.sig.summit, a = Math.min(K.seg(t, st.captionAt + 0.6, st.captionAt + 1.2), 1 - K.seg(t, G.summitAt + S.dur - 0.9, G.summitAt + S.dur - 0.4));
-      if (a > 0) { ctx.globalAlpha = a; ribbon(S.caption, H * 0.9, H * 0.034, W * 0.72); ctx.font = `700 ${H * 0.02}px "Alegreya"`; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,233,188,0.75)'; ctx.fillText('Enter to skip', W - H * 0.03, H * 0.97); ctx.globalAlpha = 1; }
+      if (a > 0) { ctx.globalAlpha = a; ribbon(S.caption, H * 0.9, H * 0.034, W * 0.72); ctx.font = `700 ${H * 0.02}px ${FONT_TEXT}`; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,233,188,0.75)'; ctx.fillText('Enter to skip', W - H * 0.03, H * 0.97); ctx.globalAlpha = 1; }
       return;
     }
     if (G.mode === 'play' || G.mode === 'fly') {
       // score and progress, top left
-      ctx.font = `700 ${H * 0.03}px "Texturina"`; const sw = ctx.measureText('Correct 100%').width + H * 0.05;
-      scroll(H * 0.04, H * 0.03, sw, H * 0.06, '#3a2070', '#e8c060'); ctx.fillStyle = '#ffe2a0'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Correct ' + (st.tallies.some((t) => t.n) ? finalPct() + '%' : '–'), H * 0.06, H * 0.062);
+      ctx.font = `700 ${H * 0.03}px ${FONT_TITLE}`; const sw = ctx.measureText('Correct 100%').width + H * 0.05;
+      scroll(H * 0.04, H * 0.03, sw, H * 0.06, HUD.btn, HUD.edge); ctx.fillStyle = HUD.lab; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Correct ' + (st.tallies.some((t) => t.n) ? finalPct() + '%' : '–'), H * 0.06, H * 0.062);
       {
         // one dot per island, a row for each climb of the games (one column per game), sized for a fingertip;
         // any island already reached can be touched to go back to it
         const SP = H * 0.068, R0 = H * 0.02, gx = H * 0.075, gy = H * 0.14;
-        ctx.fillStyle = 'rgba(26,14,52,0.45)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS, SP * 0.3); else ctx.rect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS); ctx.fill();
+        ctx.fillStyle = HUD.panel; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS, SP * 0.3); else ctx.rect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS); ctx.fill();
         for (let k = 0; k < NS; k++) {
           const r = k === st.stop && st.sub && st.sub.kind !== 'done' ? null : st.stopRes[k], x = gx + (k % NP) * SP, y = gy + lapOf(k) * SP, go = canJump(k), idx = st.btns.length, hov = go && st.hover === idx;
           ctx.beginPath(); ctx.arc(x, y, R0 * (hov ? 1.25 : 1), 0, 7); ctx.fillStyle = r === true ? C.good : r === false ? C.bad : k === st.stop ? '#ffe2a0' : k <= st.reach ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.22)'; ctx.fill();
@@ -1061,7 +1089,7 @@ function createGame(E) {
           if (s.phase === 'result') col([{ label: 'Next island', fn: nextRhythm }]);
           else col([{ label: 'Listen', fn: () => runRhythm(false), off: busy }, { label: 'Tap it', fn: () => runRhythm(true), off: busy },
             { label: 'Tempo ' + st.bpm, off: busy, fn: () => { st.bpm = st.bpm === 50 ? 80 : st.bpm === 80 ? 120 : 50; saved.bpm = st.bpm; persist(); } }]);
-          if (s.phase === 'tap' || s.phase === 'count' || s.phase === 'listen') { const b = Math.floor((now() - s.t0) / s.beat); if (b >= 0 && b < (s.cin || CIN()) + (s.total || 8)) { ctx.font = `700 ${H * 0.11}px "Texturina"`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe2a0'; ctx.strokeStyle = '#3a2070'; ctx.lineWidth = H * 0.008; const txt = b < (s.cin || CIN()) ? String(b + 1) : s.phase === 'listen' ? '♪' : 'Tap!'; ctx.strokeText(txt, W * 0.895, H * 0.4); ctx.fillText(txt, W * 0.895, H * 0.4); } }
+          if (s.phase === 'tap' || s.phase === 'count' || s.phase === 'listen') { const b = Math.floor((now() - s.t0) / s.beat); if (b >= 0 && b < (s.cin || CIN()) + (s.total || 8)) { ctx.font = `700 ${H * 0.11}px ${FONT_TITLE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe2a0'; ctx.strokeStyle = '#3a2070'; ctx.lineWidth = H * 0.008; const txt = b < (s.cin || CIN()) ? String(b + 1) : s.phase === 'listen' ? '♪' : 'Tap!'; ctx.strokeText(txt, W * 0.895, H * 0.4); ctx.fillText(txt, W * 0.895, H * 0.4); } }
         } else if (s && s.kind === 'finger') {
           col(s.waitNext ? [{ label: 'Next', fn: nextFinger }, { label: 'Hear it', fn: () => snd.horn(concert(s.n)) }] : [{ label: 'Check', fn: checkFinger }, { label: 'Hear it', fn: () => { audio(); snd.horn(concert(s.n)); } }]);
         } else if (s && s.kind === 'write') {
@@ -1074,8 +1102,8 @@ function createGame(E) {
       // under the finish's lettering: the score counts up, then each game's share, then the way back to the foot of the climb
       const a = G.summaryFade, y0 = H * 0.765, up = K.seg(t, st.sumAt + 0.3, st.sumAt + 1.3, K.ease.out); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = H * 0.01;
-      ctx.font = `700 ${H * 0.046}px "Texturina"`; ctx.fillStyle = '#ffe2a0'; ctx.fillText(`${Math.round(finalPct() * up)}% correct`, W / 2, y0);
-      ctx.font = `700 ${H * 0.024}px "Alegreya"`;
+      ctx.font = `700 ${H * 0.046}px ${FONT_TITLE}`; ctx.fillStyle = '#ffe2a0'; ctx.fillText(`${Math.round(finalPct() * up)}% correct`, W / 2, y0);
+      ctx.font = `700 ${H * 0.024}px ${FONT_TEXT}`;
       PLAYED.forEach((i, p) => { const g = GAMES[i], tl = st.tallies[i], x = W / 2 + (p - (NP - 1) / 2) * W * (NP > 5 ? 0.148 : 0.17), e = K.seg(t, st.sumAt + 0.5 + p * 0.1, st.sumAt + 0.9 + p * 0.1, K.ease.out); ctx.globalAlpha = a * e; ctx.fillStyle = '#d8cfdf'; ctx.fillText(g.name, x, y0 + H * (0.058 + 0.01 * (1 - e))); ctx.fillStyle = FIN.accent; ctx.fillText(tl && tl.n ? pctOf(tl) + '%' : st.skipped[i] ? 'no chart yet' : 'not played', x, y0 + H * (0.092 + 0.01 * (1 - e))); });
       ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       if (a > 0.9) {
@@ -1086,6 +1114,8 @@ function createGame(E) {
 
   return {
     frame, pointer, keydown, drawHud, hudKey, begin, toTitle, clock: now, startStop, showTerm: termScene, jumpTo, swipe,
+    // for checking the climb between islands: go on up to the next island now, without answering
+    toNext() { if (G.mode === 'play' && !st.fly) { st.events = []; st.sub = null; leaveStop(st.stop); } },
     // for checking a chapter's ending without climbing: jump to the top island and play the summit
     toSummit() { audio(); resetJourney(); st.stop = NS - 1; G.island = NS - 1; G.tau = hold(NS - 1); G.mode = 'play'; leaveStop(NS - 1); },
     setInstrument(k) { st.inst = INST.find((i) => i.key === k) || st.inst; saved.inst = st.inst.key; persist(); toTitle(); },
