@@ -320,16 +320,14 @@
       const ISLET = LAND ? LAND.islet : islet, PINE = LAND ? LAND.tree : pine;
       const PY = 2.55, PW = 4.7, PH = 1.9, DAIS = 0.55;
       // the clay chapters: the dragon's perch, a stump of clay at the front right of each island (further in when the screen is tall)
-      const PERCH = TALL ? [2.3, 0, 2.3] : [3.25, 0, 1.35], PERCH_H = TALL ? 0.55 : 0.95, CK = CLAYED ? LAND.kit : null;
+      const PERCH = TALL ? [2.3, 0, 2.3] : [3.25, 0, 1.35], PERCH_H = TALL ? 0.55 : 0.95;
       const gameOf = (i) => PLAYED[i % NP];
       const isl = Array.from({ length: NS }, (_, i) => {
         const a = A0 + i * DA, g = group(scene, RAD * Math.sin(a), i * STEP, RAD * Math.cos(a)); g.rotation.y = a;
         ISLET(g, 4.7, 7 + (i % 2), i + 1);
-        if (gameOf(i) < 4) { const d = add(g, CLAYED ? CK.lump(new THREE.CylinderGeometry(1, 1.06, DAIS, 32), 0.012, 0.5, 30 + i) : new THREE.CylinderGeometry(1, 1.06, DAIS, 9), M.stone, 0, DAIS / 2, 0.55); d.scale.set(3.25, 1, 1.15); }
-        if (CLAYED) {
-          CK.put(g, CK.lump(new THREE.CylinderGeometry(0.5, 0.62, PERCH_H, 18), 0.03, 0.5, 120 + i), CK.M(LOOK.P.stone, { tile: 1.2, bump: 0.005, lump: 0.006, marbleAmount: 0.35 }), PERCH[0], PERCH_H / 2, PERCH[2]);
-          CK.put(g, CK.lump(new THREE.CylinderGeometry(0.56, 0.56, 0.12, 18), 0.01, 0.5, 121 + i), CK.M(LOOK.P.cover, { tile: 1.2, bump: 0.005, lump: 0.006, marbleAmount: 0.35 }), PERCH[0], PERCH_H - 0.02, PERCH[2]);
-        }
+        // the platform the game stands on (the clay chapters build their own: a log slice, a drum, an ice floe...), and the dragon's perch
+        if (gameOf(i) < 4) { if (CLAYED) LAND.dais(g, i, DAIS); else { const d = add(g, new THREE.CylinderGeometry(1, 1.06, DAIS, 9), M.stone, 0, DAIS / 2, 0.55); d.scale.set(3.25, 1, 1.15); } }
+        if (CLAYED) LAND.perch(g, i, PERCH, PERCH_H);
         [[-3.5, -1.5, 3.4], [3.3, -2.0, 3.9], [-2.1, -3.1, 4.6], [1.5, -3.3, 4.2], [-0.2, -2.6, 3.2], [3.9, -0.4, 2.3]].forEach(([x, z, h], k) => { if ((k + i) % 6 !== 5) PINE(g, x + (K.hash(i, k) - 0.5) * 0.5, 0, z, h * (0.85 + 0.3 * K.hash(i, k + 7)), k + i); });
         // the island's small decorations: the chapter's own (LAND.decor), or the castle world's crystals and glowing mushrooms
         if (LAND && LAND.decor) LAND.decor(g, i); else {
@@ -494,7 +492,7 @@
       // ---- 3. Write Notes: a spellbook on a lectern. The note waits in its tray; drag it to the staff, then add a flat or sharp
       const R3 = {};
       {
-        const g = props[2];
+        const g = props[2], ARW = PP.arrow || ['#b8862a', '#5a1a22'];   // the metal and the face of the signets and arrow medallions
         add(g, new THREE.CylinderGeometry(0.42, 0.66, 1.5, 6), M.stoneDark, 0, DAIS + 0.75, -0.95); add(g, new THREE.CylinderGeometry(0.6, 0.45, 0.25, 6), M.stone, 0, DAIS + 1.55, -0.95);
         const bk = group(g, 0, PY, 0); bk.rotation.x = -0.3;
         add(bk, K.roundedBox(5.6, 2.6, 0.16, 0.04, 2), M.woodDark, 0, -0.02, -0.28);
@@ -502,7 +500,7 @@
         add(bk, K.roundedBox(5.22, 2.34, 0.1, 0.04, 2), M.leather, 0, 0, -0.14);
         for (const sx of [-1, 1]) { add(bk, K.roundedBox(2.44, 2.12, 0.1, 0.02, 2), M.parch, sx * 1.245, 0, -0.045); add(bk, box(2.4, 2.08, 0.05), M.parchDark, sx * 1.245, 0, -0.085); }
         add(bk, box(0.05, 2.12, 0.04), M.parchDark, 0, 0, -0.04, { cast: false });
-        for (const sx of [-1, 1]) for (const sy of [-1, 1]) add(bk, box(0.3, 0.3, 0.03), std('#a87a2a', 1, 0.55), sx * 2.47, sy * 1.03, -0.085).rotation.z = Math.PI / 4;
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) { if (LAND && LAND.bookTrim) LAND.bookTrim(bk, sx * 2.47, sy * 1.03, -0.085, (sx + 1) + (sy + 1) / 2); else add(bk, box(0.3, 0.3, 0.03), std('#a87a2a', 1, 0.55), sx * 2.47, sy * 1.03, -0.085).rotation.z = Math.PI / 4; }
         add(bk, box(0.12, 0.7, 0.012), std('#b0282e', 0, 0.7), 0.3, -1.36, -0.07);
         const face = group(bk, 0, 0, 0.007);
         const LX = -1.245;
@@ -516,10 +514,10 @@
         // two signet rings on the left page, one engraved ♭ and one ♯: picked, a ring flies to the staff, turns face down and
         // stamps its sign beside the note
         const seals = [['♭', -1, -2.12], ['♯', 1, -0.38]].map(([s, acc, x]) => {
-          const sg = group(face, x, -0.6, 0.01), m = glowing('#b8862a', 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
+          const sg = group(face, x, -0.6, 0.01), m = glowing(ARW[0], 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
           const band = add(sg, new THREE.TorusGeometry(0.15, 0.04, 8, 22), m, 0, -0.2, -0.02, { cast: false }); band.rotation.x = Math.PI / 2 - 0.35;
           add(sg, cylZ(0.17, 0.07, 18), m, 0, 0, 0.035, { cast: false });
-          add(sg, cylZ(0.13, 0.072, 18), std('#5a1a22', 0.2, 0.5), 0, 0, 0.037, { cast: false });
+          add(sg, cylZ(0.13, 0.072, 18), std(ARW[1], 0.2, 0.5), 0, 0, 0.037, { cast: false });
           text(sg, s, -0.01, 0.0, 0.08, { height: 0.24, face: CINZEL_B, color: '#ffd890' });
           pickable(add(sg, cylZ(0.26, 0.14, 10), M.hit, 0, -0.05, 0.05, { cast: false }), { kind: 'seal', acc });
           sg.userData = { mat: m, acc, home: sg.position.clone() }; return sg;
@@ -529,9 +527,9 @@
         const steps = [[1, 0.52], [-1, 1.38]].map(([dir, x]) => {
           const sg = group(g, x, DAIS + 0.58, 0.95); sg.rotation.x = -0.18;
           add(sg, new THREE.CylinderGeometry(0.045, 0.06, 0.6, 6), M.woodDark, 0, -0.32, -0.06);
-          const m = glowing('#b8862a', 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
+          const m = glowing(ARW[0], 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
           add(sg, cylZ(0.38, 0.07, 28), m, 0, 0, 0, { cast: false });
-          add(sg, cylZ(0.32, 0.075, 28), std('#5a1a22', 0.2, 0.5), 0, 0, 0.002, { cast: false });
+          add(sg, cylZ(0.32, 0.075, 28), std(ARW[1], 0.2, 0.5), 0, 0, 0.002, { cast: false });
           const a = add(sg, ARROW, m, 0, 0, 0.03, { cast: false }); a.scale.set(1.25, 1.25, 1); a.rotation.z = dir > 0 ? 0 : Math.PI;
           pickable(add(sg, cylZ(0.43, 0.2, 10), M.hit, 0, 0, 0.05, { cast: false }), { kind: 'step', dir });
           sg.userData = { mat: m, dir }; return sg;
@@ -577,14 +575,16 @@
         const g = props[3];
         const arch = (w, h, top) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2 - top); s.quadraticCurveTo(0, h / 2 + top, -w / 2, h / 2 - top); s.closePath(); return s; };
         const outer = arch(PW + 0.56, PH + 0.62, 0.34), inner = arch(PW + 0.08, PH + 0.16, 0.3); outer.holes.push(inner);
-        add(g, new THREE.ExtrudeGeometry(outer, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 10 }), M.gold, 0, PY, -0.2);
+        // its frame and legs: a gilt arch, or the chapter's own (then the glass is a plain rounded rectangle to fit it)
+        const FR = LAND && LAND.frame;
+        if (FR) LAND.frame(g, { PW, PH, PY, DAIS }); else add(g, new THREE.ExtrudeGeometry(outer, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 10 }), M.gold, 0, PY, -0.2);
         const glassTex = K.canvasTex(1024, 512, (ctx, w, h) => {
           const gr = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.6); gr.addColorStop(0, '#2b1f6a'); gr.addColorStop(1, '#0e0a2c'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 140; i++) { ctx.fillStyle = `rgba(200,210,255,${0.1 + rnd() * 0.35})`; ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 0.6 + rnd() * 1.3, 0, 7); ctx.fill(); }
         });
-        const gg = new THREE.ShapeGeometry(arch(PW + 0.12, PH + 0.2, 0.3), 10); { const p = gg.attributes.position, uv = gg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (PW + 0.12) + 0.5, p.getY(i) / (PH + 0.8) + 0.5); }
+        const gg = FR ? K.roundedRect(PW + 0.12, PH + 0.2, 0.1, 4) : new THREE.ShapeGeometry(arch(PW + 0.12, PH + 0.2, 0.3), 10); { const p = gg.attributes.position, uv = gg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (PW + 0.12) + 0.5, p.getY(i) / (PH + 0.8) + 0.5); }
         add(g, gg, CLAYED ? std(PP.glass, 0, 0.62) : std(PP.glass || '#ffffff', 0.5, 0.16, { map: glassTex }), 0, PY, -0.02, { cast: false });
-        for (const sx of [-1, 1]) { add(g, new THREE.CylinderGeometry(0.12, 0.2, 1.0, 6), M.gold, sx * 2.2, DAIS + 0.5, -0.1); const jm = add(g, OCTA, M_CYAN, sx * (PW / 2 + 0.28), PY + 1.02, 0.1, { cast: false }); jm.scale.set(0.1, 0.16, 0.1); }
+        if (!FR) for (const sx of [-1, 1]) { add(g, new THREE.CylinderGeometry(0.12, 0.2, 1.0, 6), M.gold, sx * 2.2, DAIS + 0.5, -0.1); const jm = add(g, OCTA, M_CYAN, sx * (PW / 2 + 0.28), PY + 1.02, 0.1, { cast: false }); jm.scale.set(0.1, 0.16, 0.1); }
         const face = group(g, 0, PY, -0.012);
         const gilt = CLAYED ? lum('#efe2c8', '#fff0d4', 0.22, { rough: 0.6 }) : lum('#8a6a2a', '#ffd88a', 1.25, { rough: 0.4 }), sf = staff(face, -2.15, 4.3, -0.6, gilt);
         sf.put('four', 3.8, 2); sf.put('four', 3.8, 0);
@@ -606,13 +606,14 @@
           cloud: (s) => { const sh = new THREE.Shape(); sh.moveTo(-0.55 * s, -0.3 * s); sh.lineTo(0.55 * s, -0.3 * s); sh.absarc(0.38 * s, -0.02 * s, 0.26 * s, -Math.PI / 2.6, Math.PI / 1.6, false); sh.absarc(0.02 * s, 0.14 * s, 0.34 * s, 0.2, Math.PI - 0.1, false); sh.absarc(-0.36 * s, -0.04 * s, 0.25 * s, Math.PI / 2.4, Math.PI * 1.32, false); sh.closePath(); return sh; },
           scale: (s) => { const sh = new THREE.Shape(); sh.moveTo(0, -0.58 * s); sh.quadraticCurveTo(0.5 * s, -0.2 * s, 0.44 * s, 0.22 * s); sh.quadraticCurveTo(0.3 * s, 0.5 * s, 0, 0.48 * s); sh.quadraticCurveTo(-0.3 * s, 0.5 * s, -0.44 * s, 0.22 * s); sh.quadraticCurveTo(-0.5 * s, -0.2 * s, 0, -0.58 * s); return sh; },
           star: (s) => poly([].concat(...ring(5, (a) => [[Math.sin(a) * 0.6 * s, Math.cos(a) * 0.6 * s], [Math.sin(a + Math.PI / 5) * 0.34 * s, Math.cos(a + Math.PI / 5) * 0.34 * s]]))),
+          key: (s) => { const sh = new THREE.Shape(), x = 0.37 * s, y = 0.5 * s, r = 0.12 * s; sh.moveTo(-x + r, -y); sh.lineTo(x - r, -y); sh.quadraticCurveTo(x, -y, x, -y + r); sh.lineTo(x, y - r); sh.quadraticCurveTo(x, y, x - r, y); sh.lineTo(-x + r, y); sh.quadraticCurveTo(-x, y, -x, y - r); sh.lineTo(-x, -y + r); sh.quadraticCurveTo(-x, -y, -x + r, -y); return sh; },
         };
         const shapeOf = SHAPES[PP.shield] || heater, rims = PP.shieldRims || ['#b02a3a', '#2d5fb8', '#2a8a5a'];
         const shields = [0, 1, 2].map((k) => {
           const q = group(g, (k - 1) * 1.3, DAIS + 0.56, 0.86); q.rotation.x = -0.3;
           add(q, new THREE.ExtrudeGeometry(shapeOf(1), { depth: 0.07, bevelEnabled: false, curveSegments: 10 }), std(rims[k], PP.shieldMetal || 0.3, 0.45, { flatShading: PP.shield === 'stone' || PP.shield === 'hex' }), 0, 0, -0.07);
           const fm = glowing(PP.shieldFace || '#f1e6c8', 0.1, { rough: 0.5, tint: 0.95, to: '#e05200' }); pickable(add(q, new THREE.ShapeGeometry(shapeOf(PP.shield === 'star' ? 0.78 : 0.82), 10), fm, 0, 0.005, 0.004, { cast: false }), { kind: 'shield', k });
-          add(g, new THREE.CylinderGeometry(0.04, 0.05, 0.5, 5), M.woodDark, (k - 1) * 1.3, DAIS + 0.3, 0.62).rotation.x = 0.5;
+          if (LAND && LAND.target) LAND.target(q, k, g, (k - 1) * 1.3, { DAIS }); else add(g, new THREE.CylinderGeometry(0.04, 0.05, 0.5, 5), M.woodDark, (k - 1) * 1.3, DAIS + 0.3, 0.62).rotation.x = 0.5;
           q.userData = { mat: fm, labelG: group(q), hitAt: -9 }; return q;
         });
         R4.shieldWord = PP.shield ? null : 'shield';   // the castle's targets are shields; other chapters' are named by their letters
@@ -627,13 +628,17 @@
       {
         const g = props[4];
         const slabG = extrude([[-2.8, -1.6], [2.76, -1.6], [2.96, 0.2], [2.52, 1.1], [0.9, 1.3], [-1.3, 1.2], [-2.62, 1.08], [-2.96, 0.1]], [], 0.6); slabG.translate(0, 0, -0.6);
-        add(g, slabG, facet(PP.slab || C.ice, PP.slab ? 0.75 : 0.3, { emissive: '#2a6a8a', emissiveIntensity: 0.0 }), 0, PY, -0.02);
+        // the board's back and the stand under the cards: an ice slab on an altar, or the chapter's own (with its own accents)
+        if (LAND && LAND.termsStand) LAND.termsStand(g, { PW, PH, PY });
+        else {
+          add(g, slabG, facet(PP.slab || C.ice, PP.slab ? 0.75 : 0.3, { emissive: '#2a6a8a', emissiveIntensity: 0.0 }), 0, PY, -0.02);
+          accent(g, -2.9, 1.0, -0.3, 1.1, M_CYAN, 51, 4); accent(g, 2.95, 1.0, -0.3, 0.9, M_VIOLET, 52, 4);
+          add(g, K.roundedBox(5.3, 0.5, 1.5, 0.05, 2), M.stone, 0, 0.25, 0.3); add(g, box(5.5, 0.12, 1.7), M.stoneDark, 0, 0.06, 0.3); add(g, box(5.0, 0.9, 0.5), M.stone, 0, 0.75, -0.05);
+        }
         add(g, K.roundedBox(PW, PH, 0.05, 0.04, 2), M.frost, 0, PY, 0.0);
-        accent(g, -2.9, 1.0, -0.3, 1.1, M_CYAN, 51, 4); accent(g, 2.95, 1.0, -0.3, 0.9, M_VIOLET, 52, 4);
         const face = group(g, 0, PY, 0.027), sf = staff(face, -2.15, 4.3, -0.55);
-        add(g, K.roundedBox(5.3, 0.5, 1.5, 0.05, 2), M.stone, 0, 0.25, 0.3); add(g, box(5.5, 0.12, 1.7), M.stoneDark, 0, 0.06, 0.3); add(g, box(5.0, 0.9, 0.5), M.stone, 0, 0.75, -0.05);
         const deck = group(g, 0, 1.02, 0.55); deck.rotation.x = -0.5;
-        add(deck, K.roundedBox(5.0, 1.0, 0.14, 0.04, 2), M.stoneDark, 0, 0, -0.04); add(deck, K.roundedRect(4.84, 0.84, 0.04), std(CLAYED ? PP.glass : '#3d2a66', 0, 0.8), 0, 0, 0.034, { cast: false });
+        add(deck, K.roundedBox(5.0, 1.0, 0.14, 0.04, 2), (LAND && LAND.deckM) || M.stoneDark, 0, 0, -0.04); add(deck, K.roundedRect(4.84, 0.84, 0.04), std(CLAYED ? PP.glass : '#3d2a66', 0, 0.8), 0, 0, 0.034, { cast: false });
         for (let k = 0; k < 8; k++) {
           const w = 1.08, h = 0.31, tb = new THREE.Group(), mat = glowing(C.parch, 0.22, { rough: 0.7, tint: 0.92 });
           const plate = add(tb, K.roundedBox(w + 0.06, h + 0.06, 0.03, 0.02, 2), M.goldSmooth, 0, 0, -0.012), body = add(tb, K.roundedBox(w, h, 0.045, 0.02, 2), mat);

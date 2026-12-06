@@ -8,7 +8,9 @@
 //   5 Piano Key Tower    a tower wrapped in a spiral of piano keys above a sea of sunset clouds; piano-key stepping stones
 // CLAY_WORLDS[key] = { title, look, make(X) }; make returns the world's builders, as the chapter scenery does (SCENE_REG):
 //   islet(parent, r, depth, seed), tree(parent, x, y, z, h, seed), decor(parent, i), step(x, y, z, seed) -> mesh,
-//   landmark(), below(), distant(), and sign(parent, text, n) for the island's name board.
+//   landmark(), below(), distant(), and sign(parent, text, n) for the island's name board; and the small things the game's
+//   props reuse (scene-clay.js): flower and mushroom (Meadow), lava (Volcano), drum, star and shell (Lagoon), penguin (Glacier),
+//   key (Tower).
 // X: { THREE, K, scene, add?, RAD, SUM, STEP, A0, DA, NS, spireA, lite }.
 const CLAY_WORLDS = {};
 // where each island's small decorations stand (mirrored on every other island), clear of the props, the dragon's perch at the
@@ -27,6 +29,18 @@ function clayKit(X) {
   // (in lite mode small balls get fewer facets: the lumps hide them)
   const ball = (r, seed, a = 0.06, seg = lite ? (r < 0.25 ? 10 : r < 0.6 ? 14 : 18) : 18) => lump(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), r * a, r * 0.8, seed, 2, r * 0.5, r * 0.06);
   const lathe = (pts, seg = 28) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(Math.max(1e-3, x), y)), seg);
+  // several pieces of one material as one geometry (one draw instead of many): parts [[geometry, Matrix4], ...]; keeps the
+  // attributes every part has
+  const merge = (parts) => {
+    const outs = parts.map(([g, m]) => (g.index ? g.toNonIndexed() : g.clone()).applyMatrix4(m)), res = new THREE.BufferGeometry();
+    for (const name of Object.keys(outs[0].attributes)) {
+      if (!outs.every((o) => o.attributes[name] && o.attributes[name].itemSize === outs[0].attributes[name].itemSize)) continue;
+      const arr = new Float32Array(outs.reduce((n, o) => n + o.attributes[name].array.length, 0)); let off = 0;
+      for (const o of outs) { arr.set(o.attributes[name].array, off); off += o.attributes[name].array.length; }
+      res.setAttribute(name, new THREE.BufferAttribute(arr, outs[0].attributes[name].itemSize));
+    }
+    outs.forEach((o) => o.dispose()); res.computeBoundingSphere(); return res;
+  };
   // a tube through points with its radius running r0 -> r1 (stalks, trunks, snakes of clay)
   const tube = (pts, r0, r1, seed, a = 0.01, n = 16, radial = 8) => {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))), g = new THREE.TubeGeometry(curve, n, 1, radial, false), P = g.attributes.position, N = g.attributes.normal;
@@ -90,7 +104,7 @@ function clayKit(X) {
     g.userData.width = W;
     return g;
   }
-  return { THREE, K, M, put, grp, once, lump, ball, lathe, tube, island, backdrop, sign, lumpy, part };
+  return { THREE, K, M, put, grp, once, lump, ball, lathe, tube, island, backdrop, sign, lumpy, part, merge };
 }
 
 // ================================================================ 1. Metronome Meadow
@@ -167,7 +181,7 @@ CLAY_WORLDS.metronome = {
       const r = K.rng(9); for (let j = 0; j < 26; j++) { const a = r() * Math.PI * 2, d = r.range(70, 400), s = r.range(16, 40); const m = put(X.scene, ball(s, 360 + j, 0.08, 14), M([['#4f9a3a', '#7ab84a'], ['#7ab84a', '#a8d060'], ['#c8a040', '#e0c060']][j % 3], { tile: 8, bump: 0.03 }), Math.sin(a) * d, -40, Math.cos(a) * d, false); m.scale.y = 0.18; }
     };
     const update = (tq) => { if (arm) arm.rotation.z = 0.22 * Math.sin(tq * Math.PI * 2 * 0.5); };
-    return { islet, tree, decor, step, rocklet, landmark, below, update, sign: k.sign, backdrop: k.backdrop, kit: k };
+    return { islet, tree, decor, step, rocklet, landmark, below, update, sign: k.sign, backdrop: k.backdrop, kit: k, flower, mushroom };
   },
 };
 
@@ -232,7 +246,7 @@ CLAY_WORLDS.volcano = {
       const r = K.rng(12); for (let j = 0; j < 40; j++) { const a = r() * Math.PI * 2, d = r.range(45, 420), s = r.range(8, 26); const m = put(X.scene, lump(new THREE.DodecahedronGeometry(s, 1), s * 0.06, s, 450 + j), M(BASALT, { tile: 6 }), Math.sin(a) * d, -40, Math.cos(a) * d, false); m.scale.y = 0.15; }
     };
     const update = (tq) => { const S1 = X.SUM - 3; rings.forEach((g, j) => { const u = ((tq * 0.12 + j / rings.length) % 1); g.position.set(2 * Math.sin(u * 5 + j), S1 + 6 + u * 46, 0); g.scale.setScalar(0.7 + 1.1 * u); g.visible = u < 0.95; }); };
-    return { islet, tree, decor, step, rocklet, landmark, below, update, sign: k.sign, backdrop: k.backdrop, kit: k };
+    return { islet, tree, decor, step, rocklet, landmark, below, update, sign: k.sign, backdrop: k.backdrop, kit: k, lava };
   },
 };
 
@@ -246,28 +260,31 @@ CLAY_WORLDS.drums = {
     signC: { slab: ['#de3a26', '#f2814f'] },
   },
   make(X) {
-    const k = clayKit(X), { THREE, K, M, put, grp, once, lump, ball, lathe, tube, island } = k;
+    const k = clayKit(X), { THREE, K, M, put, grp, once, lump, ball, lathe, tube, island, merge } = k;
     const SAND = ['#f4d9a0', '#fae8c0'], ROCK = ['#d89a68', '#e8b884'], PALM = ['#3f9a4a', '#7ac04a'], TRUNK = ['#9a6a40', '#b88458'];
     const SHELLS = [['#de3a26', '#f2814f'], ['#f4ad08', '#ffd35a'], ['#12808a', '#2aa0a0'], ['#253677', '#4467b8'], ['#f3e6cd', '#ffffff']];
     const islet = (parent, r, depth, seed) => island(parent, r, depth, seed, { body: ROCK, top: SAND, drip: 0.4 });
+    // (each part of a palm, starfish or drum that shares a material is merged into one piece: Drum Lagoon has dozens of each)
+    const at = (geo, f) => { const d = new THREE.Object3D(); f(d); d.updateMatrix(); return [geo, d.matrix.clone()]; };
     const tree = (parent, x, y, z, h, seed) => {
       const g = grp(parent, x, y, z), lean = (K.hash(seed, 2) - 0.5) * 0.6 * h, top = [lean, 0.9 * h, 0.1 * h];
       // the trunk: a stack of beads, smaller as it rises, leaning
-      for (let j = 0; j < 7; j++) { const u = j / 7, b = put(g, ball(0.085 * h * (1 - 0.35 * u), seed + j, 0.05, 12), M(TRUNK), lean * u * u, 0.13 * h * j + 0.05 * h, 0.1 * h * u * u); b.scale.y = 0.75; }
-      for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2 + seed, f = new THREE.ConeGeometry(0.1 * h, 0.7 * h, 6, 4); f.translate(0, 0.35 * h, 0); f.scale(1, 1, 0.28); const fr = put(g, lump(f, 0.01 * h, 0.3, seed + 10 + j), M(PALM, { marbleAmount: 0.5 }), top[0], top[1], top[2]); fr.rotation.set(0, -a, 0); fr.rotateZ(1.25 + 0.2 * K.hash(seed, j)); }
-      for (let j = 0; j < 3; j++) put(g, ball(0.07 * h, seed + 20 + j, 0.05, 10), M(['#6a4428', '#8a5a36']), top[0] + Math.cos(j * 2.1) * 0.08 * h, top[1] - 0.06 * h, top[2] + Math.sin(j * 2.1) * 0.08 * h);
+      put(g, merge(Array.from({ length: 7 }, (_, j) => { const u = j / 7; return at(ball(0.085 * h * (1 - 0.35 * u), seed + j, 0.05, 12), (d) => { d.position.set(lean * u * u, 0.13 * h * j + 0.05 * h, 0.1 * h * u * u); d.scale.y = 0.75; }); })), M(TRUNK));
+      put(g, merge(Array.from({ length: 6 }, (_, j) => { const a = j / 6 * Math.PI * 2 + seed, f = new THREE.ConeGeometry(0.1 * h, 0.7 * h, 6, 4); f.translate(0, 0.35 * h, 0); f.scale(1, 1, 0.28); return at(lump(f, 0.01 * h, 0.3, seed + 10 + j), (d) => { d.position.set(top[0], top[1], top[2]); d.rotation.set(0, -a, 0); d.rotateZ(1.25 + 0.2 * K.hash(seed, j)); }); })), M(PALM, { marbleAmount: 0.5 }));
+      put(g, merge(Array.from({ length: 3 }, (_, j) => at(ball(0.07 * h, seed + 20 + j, 0.05, 10), (d) => d.position.set(top[0] + Math.cos(j * 2.1) * 0.08 * h, top[1] - 0.06 * h, top[2] + Math.sin(j * 2.1) * 0.08 * h)))), M(['#6a4428', '#8a5a36']));
       return g;
     };
-    const star = (p, x, z, s, seed) => { for (let q = 0; q < 5; q++) { const a = q / 5 * Math.PI * 2 + seed, arm = put(p, lump(new THREE.ConeGeometry(0.07 * s, 0.24 * s, 6, 2), 0.004, 0.1, seed + q), M(SHELLS[seed % 2]), x + Math.cos(a) * 0.1 * s, 0.05 * s, z + Math.sin(a) * 0.1 * s); arm.rotation.set(0, -a, -Math.PI / 2); arm.scale.y = 1; } };
+    const star = (p, x, z, s, seed) => put(p, merge(Array.from({ length: 5 }, (_, q) => { const a = q / 5 * Math.PI * 2 + seed; return at(lump(new THREE.ConeGeometry(0.07 * s, 0.24 * s, 6, 2), 0.004, 0.1, seed + q), (d) => { d.position.set(Math.cos(a) * 0.1 * s, 0.05 * s, Math.sin(a) * 0.1 * s); d.rotation.set(0, -a, -Math.PI / 2); }); })), M(SHELLS[seed % 2]), x, 0, z);
     const shell = (p, x, z, s, seed) => { const sh = put(p, lump(new THREE.SphereGeometry(0.16 * s, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0.008, 0.1, seed), M(SHELLS[(seed + 2) % 5]), x, 0.0, z); sh.scale.set(1, 0.7, 0.8); sh.rotation.y = seed; };
     const decor = (g, i) => { CLAY_SPOTS.forEach(([x, z], j) => { const sx = i % 2 ? -1 : 1, s = 1.4 + 0.3 * K.hash(i, j); if ((i + j) % 2) star(g, sx * x, z, s, i * 5 + j); else { shell(g, sx * x, z, s, i * 5 + j); shell(g, sx * x + 0.3, z + 0.2, s * 0.7, i * 5 + j + 1); } }); };
     // a drum: shell in a colour, cream heads, yellow hoops, lugs round its side
     const drum = (parent, r, h, shellC, seed, x = 0, y = 0, z = 0, lugs = 8, big = false) => {
       const g = grp(parent, x, y, z), t = big ? { tile: 3, bump: 0.02, lump: 0.1, lumpSize: 2 } : { tile: 1.2 };
       put(g, lump(new THREE.CylinderGeometry(r, r, h, big ? 48 : 20, 2), r * 0.012, r * 0.4, seed, big ? 6 : 1, r * 0.2, r * 0.01), M(shellC, t), 0, 0, 0, !big);
-      for (const sy of [-1, 1]) { put(g, lump(new THREE.TorusGeometry(r * 1.01, r * 0.05, 8, big ? 64 : 24).rotateX(Math.PI / 2), r * 0.005, r * 0.2, seed + sy), M(['#f4ad08', '#ee7f14'], t), 0, sy * h / 2, 0, !big); }
+      // the two hoops as one piece, and the lugs as one piece (drums are many: one draw each, not ten)
+      put(g, once('hoops' + [r, h, big, seed], () => { const o = lump(new THREE.TorusGeometry(r * 1.01, r * 0.05, 8, big ? 64 : 24).rotateX(Math.PI / 2), r * 0.005, r * 0.2, seed); return merge([-1, 1].map((sy) => [o, new THREE.Matrix4().makeTranslation(0, sy * h / 2, 0)])); }), M(['#f4ad08', '#ee7f14'], t), 0, 0, 0, !big);
       put(g, lump(new THREE.CylinderGeometry(r * 0.98, r * 0.98, 0.02 * r + 0.04, big ? 48 : 20), r * 0.004, r * 0.3, seed + 3), M(['#f3e6cd', '#fff8ec'], t), 0, h / 2 + 0.01 * r, 0, !big);
-      for (let j = 0; j < lugs; j++) { const a = j / lugs * Math.PI * 2, l = put(g, lump(K.roundedBox(r * 0.1, h * 0.38, r * 0.08, r * 0.03, 2), r * 0.004, r * 0.1, seed + 9), M(['#e8e4dc', '#c8c4bc'], t), Math.sin(a) * r * 1.02, 0, Math.cos(a) * r * 1.02, !big); l.rotation.y = a; }
+      if (lugs) put(g, once('lugs' + [r, h, lugs, seed], () => { const o = lump(K.roundedBox(r * 0.1, h * 0.38, r * 0.08, r * 0.03, 2), r * 0.004, r * 0.1, seed + 9); return merge(Array.from({ length: lugs }, (_, j) => { const a = j / lugs * Math.PI * 2; return [o, new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * r * 1.02, 0, Math.cos(a) * r * 1.02)]; })); }), M(['#e8e4dc', '#c8c4bc'], t), 0, 0, 0, !big);
       return g;
     };
     const step = (x, y, z, seed) => { const g = drum(X.scene, 0.55, 0.42, SHELLS[seed % 4], 240 + seed % 4, x, y, z, 5); g.rotation.y = seed; return g; };
@@ -289,7 +306,7 @@ CLAY_WORLDS.drums = {
       for (let j = 0; j < 6; j++) put(X.scene, lump(new THREE.TorusGeometry(20 + j * 5.5, 0.35, 6, 64).rotateX(Math.PI / 2), 0.15, 3, 600 + j), M(['#e8fbf6', '#ffffff']), 0, -26.7, 0, false);
       const r = K.rng(21); for (let j = 0; j < 8; j++) { const a = r() * Math.PI * 2, d = r.range(110, 380), g = grp(X.scene, Math.sin(a) * d, -26.6, Math.cos(a) * d); put(g, lump(new THREE.SphereGeometry(18, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.8, 8, 610 + j), M(SAND, { tile: 5 }), 0, -2, 0, false).scale.y = 0.35; tree(g, 0, 3, 0, 16, 620 + j); }
     };
-    return { islet, tree, decor, step, rocklet, landmark, below, update: () => {}, sign: k.sign, backdrop: k.backdrop, kit: k, drum };
+    return { islet, tree, decor, step, rocklet, landmark, below, update: () => {}, sign: k.sign, backdrop: k.backdrop, kit: k, drum, star, shell };
   },
 };
 
@@ -388,8 +405,8 @@ CLAY_WORLDS.piano = {
     // a piano key: a white key with a black key riding on its back end
     const key = (parent, x, y, z, s, seed, cast = true) => {
       const g = grp(parent, x, y, z);
-      put(g, once('pkw', () => lump(K.roundedBox(0.56, 0.3, 1.5, 0.08, 3), 0.012, 0.3, 280, 2, 0.12, 0.012)), M(WHITE), 0, 0, 0, cast).scale.setScalar(s);
-      if (seed % 7 !== 2 && seed % 7 !== 6) { const b = put(g, once('pkb', () => lump(K.roundedBox(0.32, 0.26, 0.9, 0.07, 3), 0.01, 0.3, 281, 1, 0.1, 0.01)), M(BLACK), 0.28 * s, 0.24 * s, -0.3 * s, cast); b.scale.setScalar(s); }
+      put(g, once('pkw', () => lump(K.roundedBox(0.56, 0.3, 1.5, 0.08, X.lite ? 2 : 3), 0.012, 0.3, 280, 2, 0.12, 0.012)), M(WHITE), 0, 0, 0, cast).scale.setScalar(s);
+      if (seed % 7 !== 2 && seed % 7 !== 6) { const b = put(g, once('pkb', () => lump(K.roundedBox(0.32, 0.26, 0.9, 0.07, X.lite ? 2 : 3), 0.01, 0.3, 281, 1, 0.1, 0.01)), M(BLACK), 0.28 * s, 0.24 * s, -0.3 * s, cast); b.scale.setScalar(s); }
       return g;
     };
     const step = (x, y, z, seed) => { const g = key(X.scene, x, y, z, 1, seed); g.rotation.y = seed * 0.7; return g; };
@@ -405,7 +422,7 @@ CLAY_WORLDS.piano = {
       put(X.scene, ball(0.6, 942), M(['#de3a26', '#f2814f']), 0, tip + 3.1, 0, false);
     };
     const below = () => {
-      const geo = lump(new THREE.IcosahedronGeometry(1, 3), 0.05, 0.6, 950, 3, 0.4, 0.05), mats = [M(CLOUD, { tile: 6 }), M(['#f4d4dc', '#fbe8ee'], { tile: 6 }), M(['#dcc8ee', '#ece0f6'], { tile: 6 })];
+      const geo = lump(new THREE.IcosahedronGeometry(1, X.lite ? 2 : 3), 0.05, 0.6, 950, 3, 0.4, 0.05), mats = [M(CLOUD, { tile: 6 }), M(['#f4d4dc', '#fbe8ee'], { tile: 6 }), M(['#dcc8ee', '#ece0f6'], { tile: 6 })];
       mats.forEach((m, q) => { const im = new THREE.InstancedMesh(geo, m, 90); im.receiveShadow = true; const r = K.rng(60 + q); for (let j = 0; j < 90; j++) { const a = r() * Math.PI * 2, d = 18 + 420 * Math.sqrt(r()), s = r.range(10, 26); K.place(im, j, [Math.sin(a) * d, -34 - q * 3 - r() * 4, Math.cos(a) * d], [0, r() * 6, 0], [s * 1.3, s * 0.6, s]); } im.instanceMatrix.needsUpdate = true; X.scene.add(im); });
     };
     return { islet, tree, decor, step, rocklet, landmark, below, update: () => {}, sign: k.sign, backdrop: k.backdrop, kit: k, key };
