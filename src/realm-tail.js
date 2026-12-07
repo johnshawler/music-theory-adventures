@@ -1,6 +1,6 @@
 // ================================================================ player: one continuous loop; the picture follows the game
 const K = window.K, style = window.STYLES[window.STYLES.length - 1];
-const $ = (id) => document.getElementById(id), canvas = $('view'), noteEl = $('note'), sel = $('inst'), bSnd = $('snd'), bRestart = $('restart'), bFs = $('fs'), page = document.querySelector('.page');
+const $ = (id) => document.getElementById(id), canvas = $('view'), noteEl = $('note'), bSnd = $('snd'), bRestart = $('restart'), bFs = $('fs'), page = document.querySelector('.page');
 // render at the screen's own resolution (device pixels), so the picture is never stretched and soft;
 // at least 1280x720, and at most 1920x1080 so a tablet keeps a smooth frame rate
 const autoSize = () => {
@@ -20,31 +20,23 @@ listChapters(); addEventListener('course', (e) => listChapters(e.detail.levels))
 chSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('ch', chSel.value); location.href = u.toString(); });
 bMap.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('ch'); location.href = u.toString(); });
 if (MAP) {
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('theory-realm') || '{}') || {}; } catch (e) {}
-  INST.forEach((i) => { const o = document.createElement('option'); o.value = i.key; o.textContent = i.name; sel.append(o); });
-  sel.value = INST.some((i) => i.key === saved.inst) ? saved.inst : 'saxophone';
+  let own = THEORY_INST;   // the game's own instrument (no instrument choice), or a test student's
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
-  const map = showRealmMap(document.querySelector('.stage'), sel);
+  const map = showRealmMap(document.querySelector('.stage'), () => own);
   addEventListener('course', (e) => map.setCourse(e.detail));
   // a test student (src/backend.js): their course's chapters, and their own instrument's best results
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
   LINK.session().then((s) => {
     const i = s && INST.find((x) => flat(x.name) === flat(s.student.instrument_name) || flat(x.key) === flat(s.student.instrument_name));
-    if (i) { sel.value = i.key; sel.disabled = true; sel.title = 'The test student\'s instrument'; map.redraw(); }
+    if (i) { own = i.key; map.redraw(); }
   });
   window.READY = true;
 }
 if (!MAP) try {
   const S = await K.run(canvas, style, { samples: 2, width: size[0], height: size[1] });
   const GAME = window.GAME;
-  INST.forEach((i) => { const o = document.createElement('option'); o.value = i.key; o.textContent = i.name; sel.append(o); });
-  sel.value = GAME.inst.key;
   // chapters: picking one reloads the page on it (each chapter builds its own world)
   chSel.value = CH.n;
-  sel.addEventListener('change', () => { GAME.setInstrument(sel.value); canvas.focus(); });
-  // a test student plays their own instrument (src/backend.js)
-  const own = (k) => { sel.value = k; sel.disabled = true; sel.title = 'The test student\'s instrument'; };
-  if (window.STUDENT_INST) own(window.STUDENT_INST); addEventListener('studentinstrument', (e) => own(e.detail));
   const syncSnd = () => { bSnd.setAttribute('aria-pressed', String(GAME.sound)); bSnd.textContent = GAME.sound ? 'Sound on' : 'Sound off'; };
   bSnd.addEventListener('click', () => { GAME.setSound(!GAME.sound); syncSnd(); }); syncSnd();
   bRestart.addEventListener('click', () => { GAME.toTitle(); canvas.focus(); });

@@ -1,15 +1,15 @@
 // ================================================================ the realm map: the title screen when no chapter is chosen
 // A parchment map with a landmark for each of the course's levels along a winding road (five for Theory 1; setCourse() changes
 // it when a test student's course arrives). Each one shows its chapter, its level and the best result saved in this browser for
-// the chosen instrument; picking one opens that chapter (?ch=<n>). Drawn on a 2D canvas, with a real button over each landmark
+// the game's instrument (a test student's own); picking one opens that chapter (?ch=<n>). Drawn on a 2D canvas, with a real button over each landmark
 // so it works by keyboard and screen reader too.
-function showRealmMap(stage, instSel) {
+function showRealmMap(stage, instOf) {
   const W0 = 1600, H0 = 900, cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Map of the realm: the chapters along a winding road');
   const wrap = document.createElement('div'); wrap.className = 'realm-map'; wrap.append(cv); stage.append(wrap);
   const ctx = cv.getContext('2d');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('theory-realm') || '{}') || {}; } catch (e) {}
-  const inst = () => instSel.value || saved.inst || 'saxophone';
+  const inst = () => instOf();
   const best = (n) => { const b = (saved.bestPct || {})[n === 1 ? inst() : `ch${n}:${inst()}`]; if (!b) return null; const v = b.filter((x) => x != null); return v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; };
   // where each landmark sits: up to six in one row winding across the map, more in three rows snaking left, right, left
   const P12 = [[0.13, 0.8], [0.34, 0.84], [0.56, 0.8], [0.78, 0.83], [0.88, 0.57], [0.66, 0.53], [0.45, 0.57], [0.24, 0.53], [0.12, 0.29], [0.34, 0.25], [0.56, 0.3], [0.79, 0.25]];
@@ -76,7 +76,6 @@ function showRealmMap(stage, instSel) {
       ctx.restore();
     });
   }
-  instSel.addEventListener('change', () => { saved.inst = instSel.value; try { const s = JSON.parse(localStorage.getItem('theory-realm') || '{}') || {}; s.inst = instSel.value; localStorage.setItem('theory-realm', JSON.stringify(s)); } catch (e) {} draw(); });
   place(shownChapters());
   document.fonts && document.fonts.ready.then(draw);
   if (document.fonts) Promise.all([`700 64px ${FONT_TITLE}`, `600 28px ${FONT_TEXT}`, `500 19px ${FONT_TEXT}`].map((f) => document.fonts.load(f).catch(() => null))).then(draw);

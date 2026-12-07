@@ -23,7 +23,7 @@ The site opens on a map of the realm: pick a landmark to climb its chapter, or o
 ## Questions
 
 - **On the test page, with a test student** (David or Lee, the Theory 1 students): each climb asks the backend for the chapter's level, one question of each type (`write`, `read`, `terms`) per round, and saves every answer to the student's playthrough. Notes follow the student's instrument, so David (tuba) reads and writes in bass clef and Lee (flute) in treble clef. A climb left part-way picks up where it stopped. Reset progress deletes the saved playthrough; the student's learning history stays.
-- **Without a backend** (the public page): the game makes its own questions. Until the Theory course's own content is available here, chapter n uses the notes and terms of Band Essentials unit n for the chosen instrument (`src/units-data.json`, `UNIT_TERMS` in `src/chapters.js`).
+- **Without a backend** (the public page): the game makes its own questions. Until the Theory course's own content is available here, chapter n uses the notes and terms of Band Essentials unit n (`src/units-data.json`, `UNIT_TERMS` in `src/chapters.js`). There is no instrument choice: these questions use flute (treble clef, sounding as written; `THEORY_INST` in `src/chapters.js`), and a test student uses their own instrument.
 
 The backend frontend id is `music-theory-adventures`, so saved playthroughs are separate from Band Adventures'. Progress saved in the browser uses its own keys (`theory-realm`, `theory-realm-test`, `theory-test-student`), apart from Band Adventures' on the same site.
 

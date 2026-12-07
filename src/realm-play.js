@@ -21,7 +21,7 @@ function createGame(E) {
 
   // ---------------------------------------------------------------- state
   const st = {
-    inst: INST.find((i) => i.key === (saved.inst || 'saxophone')) || INST[0],
+    inst: INST.find((i) => i.key === THEORY_INST) || INST[0],   // no instrument choice: a test student's own replaces it
     tallies: [], stopRes: [], skipped: [], stop: 0, q: 0, res: [], msg: '', msgKind: '', btns: [], hover: -1,
     captionAt: -9, events: [], fly: null, sub: null, bpm: saved.bpm || 80, flash: 0,
   };
@@ -1118,7 +1118,6 @@ function createGame(E) {
     toNext() { if (G.mode === 'play' && !st.fly) { st.events = []; st.sub = null; leaveStop(st.stop); } },
     // for checking a chapter's ending without climbing: jump to the top island and play the summit
     toSummit() { audio(); resetJourney(); st.stop = NS - 1; G.island = NS - 1; G.tau = hold(NS - 1); G.mode = 'play'; leaveStop(NS - 1); },
-    setInstrument(k) { st.inst = INST.find((i) => i.key === k) || st.inst; saved.inst = st.inst.key; persist(); toTitle(); },
     get inst() { return st.inst; }, setSound, get sound() { return soundOn; }, st,
   };
 }

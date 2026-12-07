@@ -158,6 +158,9 @@ const shownChapters = (levels = THEORY_LEVELS) => CHAPTERS.slice(0, Math.max(1, 
 const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 
 // every instrument, set up for this chapter: the unit's new notes, and the earlier units' notes for review
+// the instrument the game's own questions use: Theory has no instrument choice, so a treble-clef instrument that sounds as written
+// (a test student plays their own instead)
+const THEORY_INST = 'flute';
 const INST = UNITS.map((u) => {
   const fresh = u.units[CH.unit - 1], review = [].concat(...u.units.slice(0, CH.unit - 1));
   return { key: u.key, name: u.name, clef: u.clef, family: u.family, fing: u.fing, fresh, review, notes: review.concat(fresh) };
