@@ -113,13 +113,13 @@ function createGame(E) {
   }
   function setSound(on) { soundOn = on; saved.sound = on; persist(); if (outGain) outGain.gain.value = on ? 1 : 0; }
 
-  // ---------------------------------------------------------------- questions from the course backend (src/backend.js, docs/backend.md)
+  // ---------------------------------------------------------------- questions from the course backend (src/backend.js; the backend's overview page is named there)
   // With a student chosen on the test page, each climb asks the backend for its questions: for every game the climb plays that the
   // course has at this level, one question per round. A question the game cannot show (an unknown term, a note with
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
   const BK = { on: false, climb: 0, next: null, resume: null };
-  const KINDS = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order
+  const KINDS = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order (QTYPE in realm-game.js)
   const SEQ = [null, 'finger', 'write', 'read', 'terms'];
   const TERM_ALIAS = { double_bar: 'Double bar line', breath: 'Breath mark', pickup: 'Pick-up note', da_capo_al_fine: 'D.C. al Fine' };
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');

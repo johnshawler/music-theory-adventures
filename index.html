@@ -4990,7 +4990,11 @@ function makeFinish(X) {
   return { update, overlay, launch, IGN, sound: (snd, t) => SHOW.sound && SHOW.sound(snd, t), accent: SHOW.accent };
 }
 
-// ================================================================ the course backend: questions in, answers and progress out (docs/backend.md)
+// ================================================================ the course backend: questions in, answers and progress out
+// How the backend works is defined by its overview page, the single source of truth (no copy is kept here):
+//   https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html
+// It decides the course's levels, each level's question types and the questions; the game decides how many, their order, and
+// when a level is complete.
 // Only a page that names a backend uses it: the test page sets window.BACKEND (src/dev-students.html) with its address and the
 // chosen test student. With no backend, no student, or a course without this chapter's level, the game makes its own questions
 // and nothing is sent. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
@@ -5096,25 +5100,29 @@ window.LINK = LINK;
 //   window.STAGE    the stage being played, or null before the climb starts                           ('stagechange' event)
 // How many stages a climb has, and where it starts, can come from a backend: a saved climb (see src/backend.js), or window.BACKEND.getPlan({ chapter }) may return
 // (or promise) { stages: 12, start: 'ch3-write-notes-2' }, either part optional. ?stages= and ?stage= in the address win over
-// it, for testing. With neither, or if the backend fails or takes over 4 seconds, a climb is four rounds of every game.
-const STAGES_MAX = 24, ROUNDS_DEFAULT = 4;
-async function stagePlan(games) {
+// it, for testing. With neither, or if the backend fails or takes over 4 seconds, a climb is four rounds of every game (at least eight islands).
+const STAGES_MAX = 24, ROUNDS_DEFAULT = 4, STAGES_MIN = 8;   // a climb of one or two games still has eight islands
+async function stagePlan(keys) {   // keys: the GAMES keys this climb plays
+  const games = keys.length;
   let plan = null; const B = window.BACKEND;
   // a climb saved on the backend (src/backend.js) part-way through comes back with its own length, at its first unanswered stage
   const ask = async () => {
     const s = await LINK.session(), r = s && s.resume;
-    if (r && Array.isArray(r.ids) && r.ids.length === r.results.length) return { stages: r.ids.length, start: r.ids[r.results.findIndex((x) => x == null)] };
+    // (only if its islands are the games played now: a course's question types can change)
+    const ours = (id) => keys.some((k) => new RegExp(`^ch\\d+-${k}-\\d+$`).test(id));
+    if (r && Array.isArray(r.ids) && r.ids.length === r.results.length && r.ids.every(ours)) return { stages: r.ids.length, start: r.ids[r.results.findIndex((x) => x == null)] };
     return B && B.getPlan ? B.getPlan({ chapter: CH.n }) : null;
   };
   if (params.has('ch')) try { plan = await Promise.race([ask(), new Promise((r) => setTimeout(r, 4000))]); } catch (err) { console.error('Stage plan:', err); }
   // every game appears at least once, so a climb has at least as many stages as there are games
   const count = (v) => (v != null && v !== '' && Number.isInteger(+v) ? Math.min(STAGES_MAX, Math.max(games, +v)) : null);
-  return { count: count(params.get('stages')) ?? count(plan && plan.stages) ?? ROUNDS_DEFAULT * games, start: params.get('stage') || (plan && plan.start) || null };
+  return { count: count(params.get('stages')) ?? count(plan && plan.stages) ?? Math.max(STAGES_MIN, ROUNDS_DEFAULT * games), start: params.get('stage') || (plan && plan.start) || null };
 }
 
 // ================================================================ Music Theory Adventures: Band Adventures' realm, one chapter per Theory course level
-// The world, camera path, wisp, lettering and sound are Band Adventures'. Its islands hold six games; a Theory climb plays
-// three of them (PLAYED): Write Notes, Read Notes and Terms & Symbols, the Theory course's write, read and terms questions.
+// The world, camera path, wisp, lettering and sound are Band Adventures'. Its islands hold six games; a climb plays the ones
+// (PLAYED) for the question types the course's level offers on the backend (see the overview page named in src/backend.js), or
+// with no backend Write Notes, Read Notes and Terms & Symbols.
 {
   const VERSION = 3; // shown top left; add one for every release to the public site (release.py does)
   window.GAME_VERSION = VERSION;
@@ -5135,10 +5143,15 @@ async function stagePlan(games) {
     'Measure number', 'Tie', 'Dotted half note', 'Dotted quarter note', 'Accent', 'First ending', 'Second ending', 'D.C. al Fine', 'Slur', 'Eighth rest'];
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP].
   // Every game keeps its index (its props, R1-R6, and its saved best), so the others stay built but are never placed.
-  const PLAYED = [2, 3, 4].filter((g) => g < GAMES.length), NP = PLAYED.length;
+  // With a test student the backend decides: one game for each question type this level offers (read, write, play, rhythm,
+  // terms). With no backend, or none within 4 seconds, the game's own three.
+  const QTYPE = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order
+  const SESS = params.has('ch') ? await Promise.race([LINK.session().catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]) : null;
+  const BYTYPE = SESS && Array.isArray(SESS.types) ? QTYPE.map((_, g) => g).filter((g) => g < GAMES.length && SESS.types.includes(QTYPE[g])) : [];
+  const PLAYED = BYTYPE.length ? BYTYPE : [2, 3, 4], NP = PLAYED.length;
   // Story time for the camera: each of the NS islands has a stretch (the camera drifts across it while it is played),
   // with a flight between stretches; after the last island comes the chapter's finish (finale.js).
-  const PLAN = await stagePlan(NP), NS = PLAN.count;
+  const PLAN = await stagePlan(PLAYED.map((g) => GAMES[g].key)), NS = PLAN.count;
   const T = { arrive: [], leave: [], flight: 1.2, gap: 0.07 };
   for (let i = 0; i < NS; i++) { T.arrive.push(3 + 4 * i); T.leave.push(6 + 4 * i); }
   // the ending: the world goes dark (dark0 to dark1) as the chapter's finish begins; the summary follows near T.end
@@ -5896,7 +5909,7 @@ async function stagePlan(games) {
       if (CLAYED) for (let j = 0; j < burst.count; j++) burst.setColorAt(j, CONF[j % 5]);
       const MOTES = 110, motes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), basic('#ffe8b0', 2.4), MOTES); motes.frustumCulled = false; motes.castShadow = false; scene.add(motes);
       if (CLAYED) { wisp.visible = trail.visible = motes.visible = false; }
-      R1.moving = [props[0], wisp];
+      R1.moving = [props[0], wisp];   // the clay chapters' dragon joins it below
       scene.updateMatrixWorld(true); WS.pos.copy(restOf(0));
       const moteHome = Array.from({ length: MOTES }, (_, k) => isl[k % NS].g.localToWorld(new THREE.Vector3((K.hash(k, 41) - 0.5) * 11, 0.4 + K.hash(k, 42) * 5.2, -3 + K.hash(k, 43) * 5.4)));
       const burstAt = (t) => {
@@ -5980,6 +5993,7 @@ async function stagePlan(games) {
         const react = (ok) => { F.reactAt = CLAY.pose(G.t) + 1 / CLAY.POSES; F.ok = ok; };
         return { go, hop, update, react, g };
       })();
+      if (DRG) R1.moving.push(DRG.g);
       if (DRG) {
         // the dragon reacts to every answer (the scenery may listen as well)
         const oR = SIG.onRight, oW = SIG.onWrong;
@@ -6225,13 +6239,13 @@ function createGame(E) {
   }
   function setSound(on) { soundOn = on; saved.sound = on; persist(); if (outGain) outGain.gain.value = on ? 1 : 0; }
 
-  // ---------------------------------------------------------------- questions from the course backend (src/backend.js, docs/backend.md)
+  // ---------------------------------------------------------------- questions from the course backend (src/backend.js; the backend's overview page is named there)
   // With a student chosen on the test page, each climb asks the backend for its questions: for every game the climb plays that the
   // course has at this level, one question per round. A question the game cannot show (an unknown term, a note with
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
   const BK = { on: false, climb: 0, next: null, resume: null };
-  const KINDS = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order
+  const KINDS = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order (QTYPE in realm-game.js)
   const SEQ = [null, 'finger', 'write', 'read', 'terms'];
   const TERM_ALIAS = { double_bar: 'Double bar line', breath: 'Breath mark', pickup: 'Pick-up note', da_capo_al_fine: 'D.C. al Fine' };
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');

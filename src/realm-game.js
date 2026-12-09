@@ -1,6 +1,7 @@
 // ================================================================ Music Theory Adventures: Band Adventures' realm, one chapter per Theory course level
-// The world, camera path, wisp, lettering and sound are Band Adventures'. Its islands hold six games; a Theory climb plays
-// three of them (PLAYED): Write Notes, Read Notes and Terms & Symbols, the Theory course's write, read and terms questions.
+// The world, camera path, wisp, lettering and sound are Band Adventures'. Its islands hold six games; a climb plays the ones
+// (PLAYED) for the question types the course's level offers on the backend (see the overview page named in src/backend.js), or
+// with no backend Write Notes, Read Notes and Terms & Symbols.
 {
   const VERSION = 3; // shown top left; add one for every release to the public site (release.py does)
   window.GAME_VERSION = VERSION;
@@ -21,10 +22,15 @@
     'Measure number', 'Tie', 'Dotted half note', 'Dotted quarter note', 'Accent', 'First ending', 'Second ending', 'D.C. al Fine', 'Slur', 'Eighth rest'];
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP].
   // Every game keeps its index (its props, R1-R6, and its saved best), so the others stay built but are never placed.
-  const PLAYED = [2, 3, 4].filter((g) => g < GAMES.length), NP = PLAYED.length;
+  // With a test student the backend decides: one game for each question type this level offers (read, write, play, rhythm,
+  // terms). With no backend, or none within 4 seconds, the game's own three.
+  const QTYPE = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order
+  const SESS = params.has('ch') ? await Promise.race([LINK.session().catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]) : null;
+  const BYTYPE = SESS && Array.isArray(SESS.types) ? QTYPE.map((_, g) => g).filter((g) => g < GAMES.length && SESS.types.includes(QTYPE[g])) : [];
+  const PLAYED = BYTYPE.length ? BYTYPE : [2, 3, 4], NP = PLAYED.length;
   // Story time for the camera: each of the NS islands has a stretch (the camera drifts across it while it is played),
   // with a flight between stretches; after the last island comes the chapter's finish (finale.js).
-  const PLAN = await stagePlan(NP), NS = PLAN.count;
+  const PLAN = await stagePlan(PLAYED.map((g) => GAMES[g].key)), NS = PLAN.count;
   const T = { arrive: [], leave: [], flight: 1.2, gap: 0.07 };
   for (let i = 0; i < NS; i++) { T.arrive.push(3 + 4 * i); T.leave.push(6 + 4 * i); }
   // the ending: the world goes dark (dark0 to dark1) as the chapter's finish begins; the summary follows near T.end
@@ -782,7 +788,7 @@
       if (CLAYED) for (let j = 0; j < burst.count; j++) burst.setColorAt(j, CONF[j % 5]);
       const MOTES = 110, motes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), basic('#ffe8b0', 2.4), MOTES); motes.frustumCulled = false; motes.castShadow = false; scene.add(motes);
       if (CLAYED) { wisp.visible = trail.visible = motes.visible = false; }
-      R1.moving = [props[0], wisp];
+      R1.moving = [props[0], wisp];   // the clay chapters' dragon joins it below
       scene.updateMatrixWorld(true); WS.pos.copy(restOf(0));
       const moteHome = Array.from({ length: MOTES }, (_, k) => isl[k % NS].g.localToWorld(new THREE.Vector3((K.hash(k, 41) - 0.5) * 11, 0.4 + K.hash(k, 42) * 5.2, -3 + K.hash(k, 43) * 5.4)));
       const burstAt = (t) => {
@@ -866,6 +872,7 @@
         const react = (ok) => { F.reactAt = CLAY.pose(G.t) + 1 / CLAY.POSES; F.ok = ok; };
         return { go, hop, update, react, g };
       })();
+      if (DRG) R1.moving.push(DRG.g);
       if (DRG) {
         // the dragon reacts to every answer (the scenery may listen as well)
         const oR = SIG.onRight, oW = SIG.onWrong;

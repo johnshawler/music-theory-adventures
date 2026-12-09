@@ -8,7 +8,7 @@
 <script>
 // The backend. Change its address here and nowhere else. student is the chosen test student as the backend lists them
 // ({ id, name, course_id, instrument_id, course_name, instrument_name }), null until one is chosen. With a student, each climb
-// takes its questions from the backend and saves every answer to the student's playthrough (src/backend.js, docs/backend.md).
+// takes its questions from the backend and saves every answer to the student's playthrough (src/backend.js, and the backend's overview page named there).
 // getPlan: how many stages a climb has and where it starts (see src/stages.js); null leaves it to the game or a saved climb.
 window.BACKEND = { url: 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/api/', student: null, studentId: null, getPlan: () => null };
 

@@ -1,4 +1,8 @@
-// ================================================================ the course backend: questions in, answers and progress out (docs/backend.md)
+// ================================================================ the course backend: questions in, answers and progress out
+// How the backend works is defined by its overview page, the single source of truth (no copy is kept here):
+//   https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html
+// It decides the course's levels, each level's question types and the questions; the game decides how many, their order, and
+// when a level is complete.
 // Only a page that names a backend uses it: the test page sets window.BACKEND (src/dev-students.html) with its address and the
 // chosen test student. With no backend, no student, or a course without this chapter's level, the game makes its own questions
 // and nothing is sent. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
