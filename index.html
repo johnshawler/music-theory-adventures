@@ -51,6 +51,18 @@ button[hidden] { display: none; }
     <button id="fs" class="icon" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="enter" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="exit" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/></svg></button>
   </div>
 </div>
+<script>
+// The course backend's overview page is the single source of truth (see src/backend.js). It is read afresh on every load
+// (it is sent with a year-long cache lifetime, so no-cache makes the browser check it each time), and every backend address
+// comes from it: the base URL in its sentence "The backend base URL is <code>…</code>", plus api/. window.BACKEND_API is that
+// promise: the API address, or null if the overview cannot be read (the game then plays with its own questions).
+window.BACKEND_OVERVIEW = 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html';
+window.BACKEND_API = fetch(window.BACKEND_OVERVIEW, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then((html) => {
+  const m = /The backend base URL is\s*<code>\s*([^<\s]+)\s*<\/code>/i.exec(html);
+  if (!m) throw new Error('it names no backend base URL');
+  return new URL('api/', m[1]).href;
+}).catch((err) => { console.error(`Could not read the backend overview (${err.message}), so the game plays with its own questions: ${window.BACKEND_OVERVIEW}`); window.BACKEND_ERROR = err.message; return null; });
+</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -4994,22 +5006,24 @@ function makeFinish(X) {
 // How the backend works is defined by its overview page, the single source of truth (no copy is kept here):
 //   https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html
 // It decides the course's levels, each level's question types and the questions; the game decides how many, their order, and
-// when a level is complete.
-// Only a page that names a backend uses it: the test page sets window.BACKEND (src/dev-students.html) with its address and the
-// chosen test student. With no backend, no student, or a course without this chapter's level, the game makes its own questions
-// and nothing is sent. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
-//   LINK.session()        the course structure, this chapter's level and the saved playthrough, or null (once per page);
+// when a level is complete. The overview is read on every load (window.BACKEND_API, in realm-head.html) and gives the backend's
+// address. Every page, the released one too, reads the course structure (with no student: Theory 1's, COURSE), which decides the
+// chapters and the games each chapter plays. Only the test page, with a test student, also asks for questions and saves answers.
+// The test page sets window.BACKEND (src/dev-students.html) with the chosen test student. With no student, no overview, or a
+// course without this chapter's level, the game makes its own questions and nothing is sent. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
+//   LINK.session()        the course structure, this chapter's level and, with a student, the saved playthrough, or null (once per page);
 //                         the course's name and number of levels are also told to the page as a 'course' event
 //   LINK.questions(counts) a new question set for this chapter's level
 //   LINK.save(state, progress, answer)   one answer with the climb's checkpoint and the level's snapshot, saved in order
 //   LINK.reset()          delete the saved playthrough (learning history stays)
 // Each step is told to the page as a 'backend' event: { text, bad }.
 const LINK = (() => {
-  const FRONTEND = 'music-theory-adventures', STATE_VERSION = 1, FORMAT = 'music-theory-adventures-climb';
+  const FRONTEND = 'music-theory-adventures', STATE_VERSION = 1, FORMAT = 'music-theory-adventures-climb', COURSE = 5;   // Theory 1
   const B = () => window.BACKEND;
-  const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
+  const tell = (text, bad = false) => { if (bad) console.warn(text); dispatchEvent(new CustomEvent('backend', { detail: { text, bad } })); };
+  let API = null;   // the backend's API address, from the overview page
   async function call(path, body) {
-    const r = await fetch(B().url + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const r = await fetch(API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
     let data = null; try { data = await r.json(); } catch (e) {}
     if (!r.ok || !data || typeof data !== 'object') { const err = new Error((data && data.error) || `HTTP ${r.status}`); err.status = r.status; throw err; }
     return data;
@@ -5018,19 +5032,21 @@ const LINK = (() => {
 
   function session() {
     return sess || (sess = (async () => {
-      const b = B(); if (!b || !b.url || !b.ready) return null;
-      try { await b.ready; } catch (e) { return null; }
-      const s = b.student;
-      if (!s) return null;
-      if (s.course_id == null || s.instrument_id == null) { tell(`${s.name} has no course or instrument, so this climb uses the game's own questions.`, true); return null; }
-      who = s; ctx = { student_id: +s.id, frontend: FRONTEND, course_id: +s.course_id, instrument_id: +s.instrument_id };
+      API = await window.BACKEND_API;
+      if (!API) { tell(`Could not read the backend overview (${window.BACKEND_ERROR}), so this climb uses the game's own questions and saves nothing.`, true); return null; }
+      const b = B(); let s = null;
+      if (b && b.ready) { try { await b.ready; } catch (e) {} s = b.student || null; }
+      if (s && (s.course_id == null || s.instrument_id == null)) { tell(`${s.name} has no course or instrument, so this climb uses the game's own questions.`, true); s = null; }
+      if (s) { who = s; ctx = { student_id: +s.id, frontend: FRONTEND, course_id: +s.course_id, instrument_id: +s.instrument_id }; }
+      // with no student, the course structure alone (no playthrough): it still decides the chapters and their games
       let data;
-      try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); } catch (err) { console.error('Backend lookup:', err); tell(`Could not reach the backend (${err.message}), so this climb uses the game's own questions and saves nothing.`, true); return null; }
+      try { data = await call('playthrough.php?' + new URLSearchParams(s ? ctx : { course_id: COURSE })); } catch (err) { console.error('Backend lookup:', err); tell(`Could not reach the backend (${err.message}), so this climb uses the game's own questions and saves nothing.`, true); return null; }
       const cs = data.course_structure, lv = cs && Array.isArray(cs.levels) ? cs.levels : [];
       numLevels = lv.length;
       if (cs) dispatchEvent(new CustomEvent('course', { detail: { name: cs.course_name, levels: numLevels } }));   // the map and chapter list follow the course
       const level = lv.find((l) => l && l.level === CH.n);
       if (!level || !Array.isArray(level.question_types)) { tell(`${cs ? cs.course_name : 'The course'} has no level ${CH.n}, so this climb uses the game's own questions and saves nothing.`, true); return null; }
+      if (!s) return { student: null, course: cs, level, types: level.question_types, playthrough: null, resume: null };
       const p = data.playthrough;
       if (p && Number.isSafeInteger(p.id) && Number.isSafeInteger(p.revision)) {
         pt = { id: p.id, revision: p.revision };
@@ -5089,7 +5105,7 @@ const LINK = (() => {
     return true;
   }
 
-  return { session, questions, save, reset, tell, get student() { return who; } };
+  return { session, questions, save, reset, tell, get student() { return who; }, get api() { return API; } };
 })();
 window.LINK = LINK;
 
@@ -5143,8 +5159,8 @@ async function stagePlan(keys) {   // keys: the GAMES keys this climb plays
     'Measure number', 'Tie', 'Dotted half note', 'Dotted quarter note', 'Accent', 'First ending', 'Second ending', 'D.C. al Fine', 'Slur', 'Eighth rest'];
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP].
   // Every game keeps its index (its props, R1-R6, and its saved best), so the others stay built but are never placed.
-  // With a test student the backend decides: one game for each question type this level offers (read, write, play, rhythm,
-  // terms). With no backend, or none within 4 seconds, the game's own three.
+  // The backend's course structure decides (on every page, with or without a test student): one game for each question type
+  // this level offers (read, write, play, rhythm, terms). If the overview or the backend cannot be read within 4 seconds, the game's own three.
   const QTYPE = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order
   const SESS = params.has('ch') ? await Promise.race([LINK.session().catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]) : null;
   const BYTYPE = SESS && Array.isArray(SESS.types) ? QTYPE.map((_, g) => g).filter((g) => g < GAMES.length && SESS.types.includes(QTYPE[g])) : [];
@@ -6318,7 +6334,7 @@ function createGame(E) {
   // the student's own instrument, by name
   const instFor = (name) => INST.find((i) => flat(i.name) === flat(name) || flat(i.key) === flat(name)) || INST.find((i) => flat(i.name).includes(flat(name)));
   LINK.session().then((s) => {
-    if (!s) return;
+    if (!s || !s.student) return;   // no test student: the course structure only (see realm-game.js)
     const inst = instFor(s.student.instrument_name || '');
     if (!inst) { LINK.tell(`The game has no ${s.student.instrument_name}, so it uses its own questions and saves nothing.`, true); return; }
     BK.on = true; BK.types = s.types;
@@ -7365,7 +7381,7 @@ if (MAP) {
   // a test student (src/backend.js): their course's chapters, and their own instrument's best results
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
   LINK.session().then((s) => {
-    const i = s && INST.find((x) => flat(x.name) === flat(s.student.instrument_name) || flat(x.key) === flat(s.student.instrument_name));
+    const i = s && s.student && INST.find((x) => flat(x.name) === flat(s.student.instrument_name) || flat(x.key) === flat(s.student.instrument_name));
     if (i) { own = i.key; map.redraw(); }
   });
   window.READY = true;

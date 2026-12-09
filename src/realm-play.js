@@ -192,7 +192,7 @@ function createGame(E) {
   // the student's own instrument, by name
   const instFor = (name) => INST.find((i) => flat(i.name) === flat(name) || flat(i.key) === flat(name)) || INST.find((i) => flat(i.name).includes(flat(name)));
   LINK.session().then((s) => {
-    if (!s) return;
+    if (!s || !s.student) return;   // no test student: the course structure only (see realm-game.js)
     const inst = instFor(s.student.instrument_name || '');
     if (!inst) { LINK.tell(`The game has no ${s.student.instrument_name}, so it uses its own questions and saves nothing.`, true); return; }
     BK.on = true; BK.types = s.types;

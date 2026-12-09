@@ -22,8 +22,8 @@
     'Measure number', 'Tie', 'Dotted half note', 'Dotted quarter note', 'Accent', 'First ending', 'Second ending', 'D.C. al Fine', 'Slur', 'Eighth rest'];
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP].
   // Every game keeps its index (its props, R1-R6, and its saved best), so the others stay built but are never placed.
-  // With a test student the backend decides: one game for each question type this level offers (read, write, play, rhythm,
-  // terms). With no backend, or none within 4 seconds, the game's own three.
+  // The backend's course structure decides (on every page, with or without a test student): one game for each question type
+  // this level offers (read, write, play, rhythm, terms). If the overview or the backend cannot be read within 4 seconds, the game's own three.
   const QTYPE = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend's question type for each game, in GAMES order
   const SESS = params.has('ch') ? await Promise.race([LINK.session().catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]) : null;
   const BYTYPE = SESS && Array.isArray(SESS.types) ? QTYPE.map((_, g) => g).filter((g) => g < GAMES.length && SESS.types.includes(QTYPE[g])) : [];

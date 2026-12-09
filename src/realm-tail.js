@@ -27,7 +27,7 @@ if (MAP) {
   // a test student (src/backend.js): their course's chapters, and their own instrument's best results
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
   LINK.session().then((s) => {
-    const i = s && INST.find((x) => flat(x.name) === flat(s.student.instrument_name) || flat(x.key) === flat(s.student.instrument_name));
+    const i = s && s.student && INST.find((x) => flat(x.name) === flat(s.student.instrument_name) || flat(x.key) === flat(s.student.instrument_name));
     if (i) { own = i.key; map.redraw(); }
   });
   window.READY = true;

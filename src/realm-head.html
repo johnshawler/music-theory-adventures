@@ -43,6 +43,18 @@ button[hidden] { display: none; }
     <button id="fs" class="icon" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="enter" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="exit" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/></svg></button>
   </div>
 </div>
+<script>
+// The course backend's overview page is the single source of truth (see src/backend.js). It is read afresh on every load
+// (it is sent with a year-long cache lifetime, so no-cache makes the browser check it each time), and every backend address
+// comes from it: the base URL in its sentence "The backend base URL is <code>…</code>", plus api/. window.BACKEND_API is that
+// promise: the API address, or null if the overview cannot be read (the game then plays with its own questions).
+window.BACKEND_OVERVIEW = 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html';
+window.BACKEND_API = fetch(window.BACKEND_OVERVIEW, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then((html) => {
+  const m = /The backend base URL is\s*<code>\s*([^<\s]+)\s*<\/code>/i.exec(html);
+  if (!m) throw new Error('it names no backend base URL');
+  return new URL('api/', m[1]).href;
+}).catch((err) => { console.error(`Could not read the backend overview (${err.message}), so the game plays with its own questions: ${window.BACKEND_OVERVIEW}`); window.BACKEND_ERROR = err.message; return null; });
+</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
